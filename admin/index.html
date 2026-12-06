@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261003-phase19d3d"
+    href="../assets/css/village-admin.css?v=20261206-phase23a"
   >
 </head>
 
@@ -1602,6 +1602,38 @@
             </label>
           </div>
 
+          <!-- PHASE 23A: Village donation report filters -->
+          <details class="village-donor-filters">
+            <summary>Filters / నివేదిక వడపోత</summary>
+            <div class="village-donor-filter-grid">
+              <label>Status / స్థితి
+                <select id="villageFilterStatus">
+                  <option value="">All statuses</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Part Payment">Partially Received</option>
+                  <option value="Received">Fully Received</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </label>
+              <label>Commitment from <input id="villageFilterFrom" type="date"></label>
+              <label>Commitment to <input id="villageFilterTo" type="date"></label>
+              <label>Minimum commitment (₹) <input id="villageFilterMin" type="number" min="0" step="any"></label>
+              <label>Maximum commitment (₹) <input id="villageFilterMax" type="number" min="0" step="any"></label>
+              <label>Sort by
+                <select id="villageFilterSort">
+                  <option value="">Original order</option>
+                  <option value="date-desc">Newest first</option>
+                  <option value="date-asc">Oldest first</option>
+                  <option value="amount-desc">Highest commitment</option>
+                  <option value="amount-asc">Lowest commitment</option>
+                  <option value="name">Donor name A–Z</option>
+                </select>
+              </label>
+            </div>
+            <button id="villageFilterReset" class="secondary-button" type="button">Reset filters</button>
+          </details>
+          <div class="village-donor-filter-count" id="villageFilterCount" role="status" aria-live="polite"></div>
+
           <div
             id="villageDonorStatus"
             class="village-donor-status"
@@ -2495,7 +2527,7 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20260927"
+    src="../assets/js/village-admin.js?v=20261206-phase23b4"
   ></script>
   <!-- ======================================================
        PHASE 3B3B - OFFLINE RECEIPT ENTRY

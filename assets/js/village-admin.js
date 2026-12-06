@@ -409,6 +409,41 @@
     }
   }
 
+  function getDonorReport(rows) {
+    const value = (id) => el(id)?.value || "";
+    const search = value("villageDonorSearch").trim().toLowerCase();
+    const status = value("villageFilterStatus");
+    const from = value("villageFilterFrom");
+    const to = value("villageFilterTo");
+    const min = value("villageFilterMin");
+    const max = value("villageFilterMax");
+    const sort = value("villageFilterSort");
+    const invalid = (from && to && from > to) ||
+      (min !== "" && (!Number.isFinite(Number(min)) || Number(min) < 0)) ||
+      (max !== "" && (!Number.isFinite(Number(max)) || Number(max) < 0)) ||
+      (min !== "" && max !== "" && Number(min) > Number(max));
+    const filtered = invalid ? [] : rows.filter((row) => {
+      const nameMatches = !search || [row.donor_name, row.residence].some(
+        (item) => String(item || "").toLowerCase().includes(search)
+      );
+      return nameMatches &&
+        (!status || row.calculated_status === status) &&
+        (!from || (row.commitment_date && row.commitment_date >= from)) &&
+        (!to || (row.commitment_date && row.commitment_date <= to)) &&
+        (min === "" || row.committed >= Number(min)) &&
+        (max === "" || row.committed <= Number(max));
+    });
+    const comparators = {
+      "date-desc": (a, b) => String(b.commitment_date || "").localeCompare(String(a.commitment_date || "")),
+      "date-asc": (a, b) => String(a.commitment_date || "").localeCompare(String(b.commitment_date || "")),
+      "amount-desc": (a, b) => b.committed - a.committed,
+      "amount-asc": (a, b) => a.committed - b.committed,
+      "name": (a, b) => String(a.donor_name || "").localeCompare(String(b.donor_name || ""), "te")
+    };
+    if (Object.hasOwn(comparators, sort)) filtered.sort(comparators[sort]);
+    return { filtered, invalid, search, status, from, to, min, max, sort };
+  }
+
   function renderDonors(rows) {
     const body = el("villageDonorTableBody");
 
@@ -416,29 +451,24 @@
       return;
     }
 
-    const search =
-      (el("villageDonorSearch")?.value || "")
-        .trim()
-        .toLowerCase();
-
-    const filtered = rows.filter((row) => {
-      if (!search) return true;
-
-      return [
-        row.donor_name,
-        row.residence
-      ].some((value) =>
-        String(value || "")
-          .toLowerCase()
-          .includes(search)
-      );
-    });
+    const { filtered, invalid } = getDonorReport(rows);
+    setText("villageFilterCount", invalid
+      ? "Invalid date or amount range."
+      : `Showing ${filtered.length} of ${rows.length} records · Table totals exclude cancelled commitments`);
+    const activeFiltered = filtered.filter((row) => !row.is_cancelled);
+    for (const [id, key] of [
+      ["villageDonorTableCommitted", "committed"],
+      ["villageDonorTableReceived", "received"],
+      ["villageDonorTablePending", "pending"]
+    ]) {
+      setText(id, money.format(activeFiltered.reduce((sum, row) => sum + row[key], 0)));
+    }
 
     if (!filtered.length) {
       body.innerHTML = `
         <tr>
           <td
-            colspan="12"
+            colspan="10"
             class="village-donor-empty"
           >
             ${
@@ -527,6 +557,342 @@
       .join("");
   }
 
+  // PHASE 23B: Filtered donor report export (read-only).
+  function donorReportData() {
+    const village = state.currentVillage;
+    if (!village || state.donorReportVillage !== village.id) {
+      throw new Error("Load the current village donor register before exporting.");
+    }
+    const report = getDonorReport(state.donorRows);
+    if (report.invalid || !report.filtered.length) {
+      throw new Error("No matching records or invalid filter range.");
+    }
+    const rows = report.filtered;
+    const active = rows.filter(row => !row.is_cancelled);
+    const totals = ["committed", "received", "pending"].map(key =>
+      active.reduce((sum, row) => sum + row[key], 0));
+    const meta = [
+      ["SRMDC Trust - Village Donation Report"],
+      ["Village", village.name_telugu || village.name || village.slug || ""],
+      ["Generated (IST)", new Date().toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})],
+      ["Status", report.status || "All", "Search", report.search || "All"],
+      ["From", report.from || "Any", "To", report.to || "Any"],
+      ["Minimum INR", report.min || "Any", "Maximum INR", report.max || "Any"],
+      ["Sort", report.sort || "Original order", "Records", rows.length],
+      ["Totals exclude cancelled commitments"]
+    ];
+    const header = ["No.", "Donor", "Residence", "Commitment date", "Committed (INR)",
+      "Received (INR)", "Pending (INR)", "Status", "Last payment date"];
+    const data = rows.map((r,i) => [i+1,r.donor_name||"",r.residence||"",
+      r.commitment_date||"",r.committed,r.received,r.pending,r.calculated_status,
+      r.last_payment_date||""]);
+    return { meta, header, data, filters: report, villageName: village.name_telugu || village.name || village.slug || "", total:["Total","","","",...totals,"",""] };
+  }
+
+  function donorCsvCell(value) {
+    let text = String(value ?? "");
+    if (typeof value !== "number" && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text)) text = "'" + text;
+    return '"' + text.replaceAll('"','""') + '"';
+  }
+
+  function donorReportDownload(blob, extension) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "SRMDC-donation-report-" + new Date().toISOString().slice(0,10) + "." + extension;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function donorReportXlsx(rows) {
+    // Minimal standards-based Open XML workbook, ZIP stored entries (no external dependency).
+    const enc = new TextEncoder();
+    const xml = v => String(v ?? "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    const sheet = rows.map((row,i) => '<row r="'+(i+1)+'">'+row.map((v,j) => {
+      const ref = String.fromCharCode(65+j)+(i+1);
+      return typeof v === "number" && Number.isFinite(v)
+        ? '<c r="'+ref+'"><v>'+v+'</v></c>'
+        : '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+    }).join("")+'</row>').join("");
+    const ns="http://schemas.openxmlformats.org/";
+    const files={
+      "[Content_Types].xml":'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      "_rels/.rels":'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="rId1" Type="'+ns+'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      "xl/workbook.xml":'<workbook xmlns="'+ns+'spreadsheetml/2006/main" xmlns:r="'+ns+'officeDocument/2006/relationships"><sheets><sheet name="Donations" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      "xl/_rels/workbook.xml.rels":'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="rId1" Type="'+ns+'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      "xl/worksheets/sheet1.xml":'<worksheet xmlns="'+ns+'spreadsheetml/2006/main"><cols><col min="1" max="1" width="10" customWidth="1"/><col min="2" max="3" width="32" customWidth="1"/><col min="4" max="9" width="20" customWidth="1"/></cols><sheetData>'+sheet+'</sheetData></worksheet>'
+    };
+    const chunks=[], central=[]; let offset=0, size=0;
+    const crc32 = bytes => {
+      let crc=-1;
+      for(const b of bytes){crc^=b;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+      return (crc^-1)>>>0;
+    };
+    for(const [name,content] of Object.entries(files)){
+      const n=enc.encode(name), d=enc.encode(content), crc=crc32(d);
+      const h=new Uint8Array(30+n.length), v=new DataView(h.buffer);
+      v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,crc,true);
+      v.setUint32(18,d.length,true);v.setUint32(22,d.length,true);v.setUint16(26,n.length,true);h.set(n,30);
+      const c=new Uint8Array(46+n.length), w=new DataView(c.buffer);
+      w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);
+      w.setUint32(16,crc,true);w.setUint32(20,d.length,true);w.setUint32(24,d.length,true);
+      w.setUint16(28,n.length,true);w.setUint32(42,offset,true);c.set(n,46);
+      chunks.push(h,d);central.push(c);offset+=h.length+d.length;size+=c.length;
+    }
+    const end=new Uint8Array(22), v=new DataView(end.buffer);
+    v.setUint32(0,0x06054b50,true);v.setUint16(8,central.length,true);v.setUint16(10,central.length,true);
+    v.setUint32(12,size,true);v.setUint32(16,offset,true);
+    return new Blob([...chunks,...central,end],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  }
+
+  // PHASE 23B.3: Local PDF generation and native file sharing.
+  function attachDonorPdfActions(win, orientation) {
+    const doc = win.document;
+    const print = doc.getElementById("printReport") || doc.getElementById("compactPrint");
+    const report = doc.createElement("main");
+    report.id = "donorPdfContent";
+    while (print.nextSibling) report.appendChild(print.nextSibling);
+    doc.body.appendChild(report);
+    const toolbar = doc.createElement("div");
+    toolbar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px";
+    print.before(toolbar);
+    toolbar.appendChild(print);
+    const makeButton = label => {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.style.cssText = "padding:8px 12px;border:1px solid #648574;border-radius:6px;background:#fff;color:#173e32;cursor:pointer";
+      toolbar.appendChild(button);
+      return button;
+    };
+    const download = makeButton("Download PDF");
+    const share = makeButton("Share PDF");
+    const notice = doc.createElement("p");
+    notice.setAttribute("role","status");
+    toolbar.appendChild(notice);
+    const style = doc.createElement("style");
+    style.textContent = "@media print { #donorPdfToolbar {display:none!important} }";
+    toolbar.id = "donorPdfToolbar";
+    doc.head.appendChild(style);
+    const filename = "SRMDC-donation-report-" + orientation + "-" + new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).replaceAll("/","-") + ".pdf";
+    let file = null, pending = null, library = null;
+    const loadLibrary = () => {
+      if (win.html2pdf) return Promise.resolve();
+      if (!library) library = new Promise((resolve,reject)=>{
+        const script = doc.createElement("script");
+        script.src = new URL("../assets/js/vendor/html2pdf.bundle.min.js", window.location.href).href;
+        script.onload = resolve;
+        script.onerror = () => {library=null;script.remove();reject(new Error("PDF generator unavailable."));};
+        doc.head.appendChild(script);
+      });
+      return library;
+    };
+    const prepare = () => {
+      if(file) return Promise.resolve(file);
+      if(pending) return pending;
+      pending = (async()=>{
+        notice.textContent = "Preparing PDF...";
+        download.disabled = share.disabled = true;
+        await loadLibrary();
+        if(doc.fonts?.ready) await doc.fonts.ready;
+        // PHASE 23B.4: Keep the capture origin identical in the live and cloned DOM.
+        // The previous artificial windowWidth shifted the centered capture element.
+        const scale = 2;
+        if(report.scrollHeight*scale>14000) throw new Error("Report too long for direct download. Use Print / Save as PDF.");
+        const pinCapture = container => {
+          Object.assign(container.style, {left:"0px",right:"auto",top:"0px",
+            margin:"0",transform:"none",boxSizing:"border-box"});
+          Object.assign(container.parentElement.style, {left:"0px",top:"0px",
+            right:"auto",bottom:"auto",width:"100%",height:"100%",margin:"0",transform:"none"});
+        };
+        const worker = win.html2pdf().set({
+          margin:9, filename,
+          image:{type:"jpeg",quality:0.96},
+          html2canvas:{scale,scrollX:0,scrollY:0,backgroundColor:"#ffffff",
+            onclone: cloned => {
+              const capture = cloned.querySelector(".html2pdf__container");
+              if(capture) pinCapture(capture);
+            }},
+          jsPDF:{unit:"mm",format:"a4",orientation},
+          pagebreak:{mode:["css"],avoid:["tr","header"]}
+        }).from(report).toContainer();
+        const container = await worker.get("container");
+        pinCapture(container);
+        try {
+          const bounds = container.getBoundingClientRect();
+          if(bounds.width <= 0 || bounds.height <= 0 ||
+             container.scrollWidth > bounds.width+2 ||
+             bounds.height*scale > 14000) {
+            throw new Error("Report does not fit the PDF capture area.");
+          }
+          const canvas = await worker.toCanvas().get("canvas");
+          if(!canvas || canvas.width < Math.floor(bounds.width*scale)-2 ||
+             canvas.height < Math.floor(bounds.height*scale)-2) {
+            throw new Error("Incomplete PDF capture.");
+          }
+          const blob = await worker.toPdf().outputPdf("blob");
+          if(!blob || blob.size<100) throw new Error("PDF generation failed.");
+          file = new win.File([blob],filename,{type:"application/pdf"});
+          return file;
+        } finally {
+          if(container.parentElement?.classList.contains("html2pdf__overlay")) {
+            container.parentElement.remove();
+          }
+        }
+      })().finally(()=>{pending=null;download.disabled=share.disabled=false;});
+      return pending;
+    };
+    const save = result => {
+      const url = win.URL.createObjectURL(result);
+      const a = doc.createElement("a");a.href=url;a.download=filename;
+      doc.body.appendChild(a);a.click();a.remove();
+      win.setTimeout(()=>win.URL.revokeObjectURL(url),60000);
+    };
+    const error = e => { notice.textContent = (e?.message || "PDF unavailable.") + " You can still use Print / Save as PDF."; };
+    download.addEventListener("click",async()=>{
+      try {save(await prepare());notice.textContent="PDF downloaded. Attach it in WhatsApp if needed.";}
+      catch(e){error(e);}
+    });
+    share.addEventListener("click",async()=>{
+      try {
+        if(!file){
+          await prepare();
+          notice.textContent="PDF ready. Tap Share PDF again to choose an app.";
+          return;
+        }
+        const payload={files:[file],title:doc.title};
+        if(typeof win.navigator.share==="function" && typeof win.navigator.canShare==="function" && win.navigator.canShare(payload)){
+          await win.navigator.share(payload);
+          notice.textContent="Share dialog completed.";
+        } else {
+          save(file);
+          notice.textContent="Direct sharing is not supported here. Attach the downloaded PDF in WhatsApp.";
+        }
+      }catch(e){if(e?.name==="AbortError") notice.textContent="Sharing cancelled.";else error(e);}
+    });
+  }
+
+  function printDonorReport(report) {
+    const win = window.open("", "_blank");
+    if (!win) throw new Error("Allow pop-ups to print or save PDF.");
+    win.opener = null;
+    const esc = escapeVillageHtml;
+    const f = report.filters;
+    const titles = {
+      Pending: "ఇంకా అందవలసిన గ్రామ విరాళాల జాబితా",
+      "Part Payment": "పాక్షికంగా అందిన గ్రామ విరాళాల జాబితా",
+      Received: "పూర్తిగా అందిన గ్రామ విరాళాల జాబితా",
+      Cancelled: "రద్దు చేసిన గ్రామ విరాళాల జాబితా"
+    };
+    const statuses = { Pending:"అందవలసినవి", "Part Payment":"పాక్షికంగా అందినవి",
+      Received:"పూర్తిగా అందినవి", Cancelled:"రద్దు" };
+    const title = titles[f.status] || "గ్రామ విరాళాల హామీల జాబితా";
+    const fmt = n => new Intl.NumberFormat("en-IN", {maximumFractionDigits:2}).format(n);
+    const date = new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata", day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+    const filters = [];
+    if (f.search) filters.push("వెతుకులాట: " + f.search);
+    if (f.from) filters.push("తేదీ నుండి: " + formatVillageDate(f.from));
+    if (f.to) filters.push("తేదీ వరకు: " + formatVillageDate(f.to));
+    if (f.min !== "") filters.push("కనిష్ఠ హామీ: ₹" + fmt(Number(f.min)));
+    if (f.max !== "") filters.push("గరిష్ఠ హామీ: ₹" + fmt(Number(f.max)));
+    const header = ["క్ర.సం.","దాత పేరు","నివాసం","హామీ తేదీ","హామీ మొత్తం (₹)","అందిన మొత్తం (₹)","అందవలసిన మొత్తం (₹)","స్థితి","చివరి చెల్లింపు"];
+    const display = row => row.map((v,i) => [4,5,6].includes(i) ? fmt(v) :
+      [3,8].includes(i) ? (v ? formatVillageDate(v) : "—") :
+      i===7 ? (statuses[v] || v) : v);
+    const cells = (row, tag) => row.map((v,i) => "<"+tag+([4,5,6].includes(i)?' class="amount"':"")+">"+esc(v)+"</"+tag+">").join("");
+    const total = ["మొత్తం","","","",...report.total.slice(4,7).map(fmt),"",""];
+    win.document.write(`<!doctype html><html lang="te"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      @page{size:A4 landscape;margin:10mm}body{font:12px "Noto Sans Telugu","Nirmala UI",Arial,sans-serif;color:#172f40;margin:12px}
+      header{text-align:center;border-bottom:2px solid #9d442c;padding:8px 0 12px;margin-bottom:12px}h1{font-size:22px;color:#912b20;margin:4px}h2{font-size:19px;margin:8px}p{margin:4px}
+      .summary{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:10px 0;font-weight:700}.amount{text-align:right;white-space:nowrap}
+      table{border-collapse:collapse;width:100%}td,th{padding:5px;border:1px solid #bbb;overflow-wrap:anywhere}th{background:#f3eee3}tr{break-inside:avoid}thead{display:table-header-group}tfoot{display:table-row-group}button{padding:6px 12px}@media print{button{display:none}body{margin:0}}
+      </style></head><body><button id="printReport">Print / Save as PDF</button><header>
+      <h1>శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్</h1>
+      <p>గ్రామం: ${esc(report.villageName)}</p><h2>${esc(title)}</h2>
+      <p>నివేదిక తేదీ: ${esc(date)} | దాతల సంఖ్య: ${report.data.length}</p>
+      <div class="summary"><span>మొత్తం హామీ: ₹${fmt(report.total[4])}</span><span>అందినవి: ₹${fmt(report.total[5])}</span><span>అందవలసినవి: ₹${fmt(report.total[6])}</span></div>
+      ${filters.length ? '<p>'+filters.map(esc).join(" | ")+'</p>' : ""}
+      </header><table><thead><tr>${cells(header,"th")}</tr></thead><tbody>${report.data.map(r=>'<tr>'+cells(display(r),"td")+'</tr>').join("")}</tbody><tfoot><tr>${cells(total,"th")}</tr></tfoot></table><p>గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
+    win.document.close();
+    win.document.getElementById("printReport").addEventListener("click",()=>win.print());
+    attachDonorPdfActions(win, "landscape");
+  }
+
+  // PHASE 23B.2: Compact Telugu report for sharing as PDF.
+  function printCompactDonorReport(report) {
+    const esc = escapeVillageHtml;
+    const f = report.filters;
+    const titles = {
+      Pending: "ఇంకా అందవలసిన గ్రామ విరాళాల జాబితా",
+      "Part Payment": "పాక్షికంగా అందిన గ్రామ విరాళాల జాబితా",
+      Received: "పూర్తిగా అందిన గ్రామ విరాళాల జాబితా",
+      Cancelled: "రద్దు చేసిన గ్రామ విరాళాల జాబితా"
+    };
+    const statuses = {Pending:"అందవలసినవి", "Part Payment":"పాక్షికంగా అందినవి", Received:"పూర్తిగా అందినవి", Cancelled:"రద్దు"};
+    const title = titles[f.status] || "గ్రామ విరాళాల హామీల జాబితా";
+    const fmt = n => new Intl.NumberFormat("en-IN", {maximumFractionDigits:2}).format(n);
+    const date = new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+    const singleAmount = f.status === "Pending" || f.status === "Received";
+    const amountIndex = f.status === "Received" ? 5 : 6;
+    const details = [];
+    if(f.search) details.push("వెతుకులాట: "+f.search);
+    if(f.from) details.push("నుండి: "+formatVillageDate(f.from));
+    if(f.to) details.push("వరకు: "+formatVillageDate(f.to));
+    if(f.min !== "") details.push("కనిష్ఠ హామీ: ₹"+fmt(Number(f.min)));
+    if(f.max !== "") details.push("గరిష్ఠ హామీ: ₹"+fmt(Number(f.max)));
+    const amountHeader = amountIndex===5 ? "అందిన మొత్తం" : "అందవలసిన మొత్తం";
+    const headers = singleAmount ? ["క్ర.సం.","దాత పేరు","నివాసం",amountHeader+" (₹)"] :
+      ["క్ర.సం.","దాత పేరు","హామీ (₹)","అందినవి (₹)","బాకీ (₹)","స్థితి"];
+    const rowCells = r => (singleAmount ? [r[0],r[1],r[2],fmt(r[amountIndex])] :
+      [r[0],r[1],fmt(r[4]),fmt(r[5]),fmt(r[6]),statuses[r[7]]||r[7]]);
+    const cells = (values,tag) => values.map((v,i)=>'<'+tag+((singleAmount?i===3:[2,3,4].includes(i))?' class="amount"':'')+'>'+esc(v)+'</'+tag+'>').join("");
+    const totals = singleAmount ? ["","మొత్తం","",fmt(report.total[amountIndex])] :
+      ["","మొత్తం",...report.total.slice(4,7).map(fmt),""];
+    const win = window.open("", "_blank");
+    if(!win) throw new Error("Allow pop-ups to print or save PDF.");
+    win.opener = null;
+    win.document.write(`<!doctype html><html lang="te"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      @page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{font:13px/1.35 "Noto Sans Telugu","Nirmala UI",Arial,sans-serif;color:#183d31;margin:0 auto;padding:12px;max-width:760px}header{text-align:center;border-bottom:2px solid #a66737;margin-bottom:8px;padding:5px 0 8px}h1{font-size:19px;color:#933624;margin:3px 0}h2{font-size:18px;margin:5px 0}p{margin:3px 0}.total{font-size:19px;font-weight:bold;color:#933624}.amount{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9c4b8;padding:3px 5px;overflow-wrap:anywhere}th{background:#f3eee3}td:first-child,th:first-child{text-align:center;width:6%}tr{break-inside:avoid}thead{display:table-header-group}tfoot{display:table-row-group}button{padding:7px 12px;margin-bottom:8px}.note{font-size:10px;color:#655b4b}@media print{button{display:none}body{padding:0;max-width:none}header{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+      </style></head><body><button id="compactPrint">Print / Save as PDF</button><header><p>॥ శ్రీ రామ జయం ॥</p><h1>శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్</h1><p>గ్రామం: ${esc(report.villageName)}</p><h2>${esc(title)}</h2><p>తేదీ: ${esc(date)} | నమోదులు: ${report.data.length}</p>
+      <p class="total">${singleAmount?esc(amountHeader)+": ₹"+fmt(report.total[amountIndex]):"అందవలసిన మొత్తం: ₹"+fmt(report.total[6])}</p>${details.length?"<p>"+details.map(esc).join(" | ")+"</p>":""}</header>
+      <table><thead><tr>${cells(headers,"th")}</tr></thead><tbody>${report.data.map(r=>"<tr>"+cells(rowCells(r),"td")+"</tr>").join("")}</tbody><tfoot><tr>${cells(totals,"th")}</tr></tfoot></table><p class="note">గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
+    win.document.close();
+    win.document.getElementById("compactPrint").addEventListener("click",()=>win.print());
+    attachDonorPdfActions(win, "portrait");
+  }
+
+  function bindDonorReportExport() {
+    const button = el("villageDonorExportButton");
+    if (!button || button.dataset.reportBound) return;
+    button.dataset.reportBound = "true";
+    const menu = document.createElement("div");
+    menu.hidden = true;
+    menu.style.cssText = "display:none;gap:8px;flex-wrap:wrap;width:100%;";
+    button.setAttribute("aria-expanded","false");
+    for (const [label,format] of [["Excel (.xlsx)","xlsx"],["CSV (.csv)","csv"],["Print / Save as PDF","print"],["WhatsApp Compact PDF","compact"]]) {
+      const item=document.createElement("button");
+      item.type="button";item.className="secondary-button";item.textContent=label;
+      item.addEventListener("click",()=>{
+        try {
+          const report=donorReportData();
+          const rows=[...report.meta,report.header,...report.data,report.total];
+          if(format==="csv") donorReportDownload(new Blob(["\uFEFF"+rows.map(r=>r.map(donorCsvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),"csv");
+          else if(format==="xlsx") donorReportDownload(donorReportXlsx(rows),"xlsx");
+          else if(format==="compact") printCompactDonorReport(report);
+          else printDonorReport(report);
+        } catch(error) { alert(error.message); }
+      });
+      menu.appendChild(item);
+    }
+    button.parentNode.appendChild(menu);
+    button.addEventListener("click",()=>{
+      menu.hidden=!menu.hidden;menu.style.display=menu.hidden?"none":"flex";
+      button.setAttribute("aria-expanded",String(!menu.hidden));
+    });
+  }
+
   async function loadDonors() {
     const client = getClient();
     const village = state.currentVillage;
@@ -535,6 +901,7 @@
       return;
     }
 
+    state.donorReportVillage = null;
     setDonorStatus("Loading donor commitments...");
 
     const results = await Promise.all([
@@ -647,7 +1014,9 @@
         };
       });
 
+    if (state.currentVillage?.id !== village.id) return;
     state.donorRows = rows;
+    state.donorReportVillage = village.id;
 
     const activeRows = rows.filter(
       (row) => !row.is_cancelled
@@ -7237,6 +7606,7 @@ const taxDonationType =
         }
       );
     }
+    bindDonorReportExport();
     const donorSearch = el("villageDonorSearch");
 
     if (donorSearch) {
@@ -7244,6 +7614,18 @@ const taxDonationType =
         renderDonors(state.donorRows || []);
       });
     }
+    const donorFilterIds = ["villageFilterStatus", "villageFilterFrom",
+      "villageFilterTo", "villageFilterMin", "villageFilterMax", "villageFilterSort"];
+    for (const id of donorFilterIds) {
+      el(id)?.addEventListener("input", () => renderDonors(state.donorRows || []));
+    }
+    el("villageFilterReset")?.addEventListener("click", () => {
+      for (const id of ["villageDonorSearch", ...donorFilterIds]) {
+        const control = el(id);
+        if (control) control.value = "";
+      }
+      renderDonors(state.donorRows || []);
+    });
     const villageCard = el("villageManagementCard");
 
     if (villageCard) {
