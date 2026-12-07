@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261206-phase23a"
+    href="../assets/css/village-admin.css?v=20261207-phase24c2a"
   >
 </head>
 
@@ -871,26 +871,33 @@
         data-village-panel="activities"
       >
         <div class="village-admin-toolbar">
-          <div>
-            <p class="village-admin-kicker">
-              VILLAGE ACTIVITIES
-            </p>
-            <h3>Activities</h3>
-          </div>
-
-          <div class="village-admin-actions">
-            <button type="button">+ New Activity</button>
-            <button type="button">Import</button>
-            <button type="button">Export</button>
-          </div>
+          <div><p class="village-admin-kicker">VILLAGE ACTIVITIES</p><h3>గ్రామ కార్యక్రమాలు</h3></div>
+          <div class="village-admin-actions"><button type="button" id="vaActivityNew">+ New Activity</button></div>
         </div>
-
-        <div class="village-admin-placeholder">
-          <strong>Activities Manager</strong>
-          <p>
-            Activity-wise funds, expenses and balances
-            will be managed here.
-          </p>
+        <form id="vaActivityForm" class="va-activity-card va-activity-form" hidden>
+          <h4 id="vaActivityFormTitle">New Activity</h4>
+          <div class="va-activity-fields">
+            <label>Activity name *<input name="name" required maxlength="200"></label>
+            <label>తెలుగు పేరు<input name="name_telugu" maxlength="200"></label>
+            <label>Activity date<input name="activity_date" type="date"></label>
+            <label>Status<select name="status"><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
+            <label class="va-activity-wide">Description<textarea name="description" maxlength="4000"></textarea></label>
+            <label class="va-activity-publish"><input type="checkbox" name="is_published"><span>Publish activity<small>Public display will be enabled in a later phase.</small></span></label>
+          </div>
+          <div class="village-admin-actions"><button type="submit" class="va-activity-save">Save Activity</button><button type="button" id="vaActivityCancel">Cancel</button></div>
+        </form>
+        <div class="va-activity-card va-activity-register">
+          <h4>Activity list</h4>
+          <div class="va-activity-view" role="group" aria-label="Activity records">
+            <button type="button" id="vaActivityLive" aria-pressed="true">Activities</button>
+            <button type="button" id="vaActivityTrash" aria-pressed="false">Recycle Bin</button>
+          </div>
+          <div class="va-activity-filters">
+          <label>Search <input type="search" id="vaActivitySearch" placeholder="Activity name"></label>
+          <label>Status <select id="vaActivityFilter"><option value="">All</option><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
+          </div>
+          <p id="vaActivityMessage" role="status" aria-live="polite"></p>
+          <div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Activity</th><th>Date</th><th>Status</th><th>Visibility</th><th>Actions</th></tr></thead><tbody id="vaActivityRows"></tbody></table></div>
         </div>
       </section>
       <!-- DONORS -->
@@ -1728,27 +1735,52 @@
         class="village-admin-panel"
         data-village-panel="expenses"
       >
-        <div class="village-admin-toolbar">
-          <div>
-            <p class="village-admin-kicker">
-              VILLAGE FINANCE
-            </p>
-            <h3>Expenses</h3>
-          </div>
-
-          <div class="village-admin-actions">
-            <button type="button">+ New Expense</button>
-            <button type="button">Import</button>
-            <button type="button">Export</button>
-          </div>
+        <div class="village-admin-toolbar"><div><p class="village-admin-kicker">VILLAGE FINANCE</p><h3>కార్యక్రమ ఖర్చులు</h3></div><div class="village-admin-actions"><button id="veNew" type="button" disabled>+ New Expense</button></div></div>
+        <div class="va-activity-card ve-card">
+          <label>Activity<select id="veActivity"><option value="">All activities</option></select></label>
+          <div class="ve-summary"><div>Expense total<strong id="veTotal">—</strong></div><div>Paid<strong id="vePaid">—</strong></div><div>Outstanding<strong id="veDue">—</strong></div></div>
+          <p id="veMessage" role="status" aria-live="polite"></p>
         </div>
-
-        <div class="village-admin-placeholder">
-          <strong>Expense Register</strong>
-          <p>
-            Date, paid to, purpose, amount, status,
-            bill or voucher and notes.
-          </p>
+        <form id="veForm" class="va-activity-card va-activity-form" hidden>
+          <h4 id="veTitle">New Expense</h4>
+          <section class="ve-assist" aria-label="Bill entry assistant">
+            <h5>Bill entry / బిల్లు నమోదు</h5>
+            <p>Enter manual bill items in Telugu or English, or preview an existing bill photograph while entering details.</p>
+            <label>Bill photo / PDF (local preview only)<input type="file" id="veBillFile" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+            <div id="veBillPreview" hidden><img id="veBillImage" alt="Selected bill preview" hidden><a id="veBillPdf" target="_blank" rel="noopener noreferrer" hidden>Open PDF preview</a><button type="button" id="veClearBill">Remove preview</button></div>
+            <details id="veManualBill"><summary>Manual bill items / చేతివ్రాత బిల్లు వివరాలు</summary>
+              <div id="veBillItems"></div>
+              <div class="village-admin-actions"><button type="button" id="veAddBillItem">+ Add item</button><button type="button" id="veUseBillTotal">Apply item total</button></div>
+              <p>Item total: <strong id="veBillTotal">₹0.00</strong></p>
+            </details>
+            <div class="village-admin-actions"><button type="button" id="veNotesTe">Prepare Telugu notes</button><button type="button" id="veNotesEn">Prepare English notes</button><button type="button" id="veVoucher">Print draft voucher</button></div>
+            <p id="veAssistMessage" role="status" aria-live="polite"></p>
+            <small>Notes are generated from entered fields using a local template. Photo extraction and permanent attachment storage are not enabled yet.</small>
+          </section>
+          <div class="va-activity-fields">
+            <label>Activity *<select name="activity_id" required></select></label>
+            <label>Expense date *<input name="expense_date" type="date" required></label>
+            <label>Purpose / వివరాలు *<input name="purpose" required maxlength="300"></label>
+            <label>Category *<select name="category" required><option>Materials</option><option>Labour</option><option>Transport</option><option>Pooja</option><option>Food</option><option>Electrical</option><option>Water</option><option>Other</option></select></label>
+            <label>Paid to / Vendor<input name="paid_to" maxlength="200"></label>
+            <label>Payment mode<select name="payment_mode"><option value="">Select</option><option>Cash</option><option>UPI</option><option>Bank</option><option>Cheque</option><option>Other</option></select></label>
+            <label>Expense amount (₹) *<input name="expense_amount" type="number" min="0.01" max="999999999999.99" step="0.01" required></label>
+            <label>Amount paid (₹) *<input name="amount_paid" type="number" min="0" max="999999999999.99" step="0.01" required value="0"></label>
+            <label class="va-activity-wide">Notes<textarea name="notes" maxlength="4000"></textarea></label>
+          </div>
+          <div class="village-admin-actions"><button type="submit" class="va-activity-save">Save Expense</button><button id="veCancel" type="button">Cancel</button></div>
+        </form>
+        <div class="va-activity-card va-activity-register">
+          <h4>Expense register</h4>
+          <div class="va-activity-view"><button id="veLive" type="button" aria-pressed="true">Expenses</button><button id="veTrash" type="button" aria-pressed="false">Recycle Bin</button></div>
+          <div class="va-activity-fields">
+            <label>Search<input id="veSearch" type="search" placeholder="Purpose or vendor"></label>
+            <label>Category<select id="veCategory"><option value="">All</option><option>Materials</option><option>Labour</option><option>Transport</option><option>Pooja</option><option>Food</option><option>Electrical</option><option>Water</option><option>Other</option></select></label>
+            <label>From<input id="veFrom" type="date"></label><label>To<input id="veTo" type="date"></label>
+            <label>Status<select id="veStatus"><option value="">All</option><option value="pending">Pending</option><option value="part_paid">Partially paid</option><option value="paid">Paid</option></select></label>
+          </div>
+          <p id="veCount"></p>
+          <div class="village-donor-table-wrap"><table class="village-donor-table ve-table"><thead><tr><th>Activity</th><th>Date</th><th>Purpose</th><th>Category</th><th>Vendor</th><th>Expense</th><th>Paid</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead><tbody id="veRows"></tbody></table></div>
         </div>
       </section>
       <!-- TEMPLE FUND -->
@@ -2527,8 +2559,11 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261206-phase23b4"
+    src="../assets/js/village-admin.js?v=20261207-phase24c"
   ></script>
+  <script src="../assets/js/village-activities-admin.js?v=20261207-phase24c"></script>
+  <script src="../assets/js/village-expenses-admin.js?v=20261207-phase24c2a"></script>
+  <script src="../assets/js/village-expense-bill-assistant.js?v=20261207-phase24c2a"></script>
   <!-- ======================================================
        PHASE 3B3B - OFFLINE RECEIPT ENTRY
        PREVIEW ONLY - NO DATABASE WRITE

@@ -37,6 +37,8 @@
   }
 
   function openTab(name) {
+    if (name === "expenses") window.SRMDCExpensesAdmin?.load(state.currentVillage?.id);
+    if (name === "activities") window.SRMDCActivitiesAdmin?.load(state.currentVillage?.id);
     document.querySelectorAll(".village-admin-tab").forEach((button) => {
       button.classList.toggle(
         "active",
@@ -169,6 +171,8 @@
     }
 
     state.currentVillage = village;
+    window.SRMDCActivitiesAdmin?.load(village.id);
+    window.SRMDCExpensesAdmin?.load(village.id);
 
     setText(
       "villageAdminTitle",
@@ -7651,7 +7655,12 @@ const taxDonationType =
         state.currentVillage = null;
         await loadVillages();
       },
-      getCurrentVillage: () => state.currentVillage
+      getCurrentVillage: () => state.currentVillage,
+      refreshOverview: loadOverview,
+      openExpenseActivity: (id) => {
+        window.SRMDCExpensesAdmin?.selectActivity(id);
+        openTab("expenses");
+      }
     };
   }
 

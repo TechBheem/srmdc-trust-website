@@ -1957,3 +1957,161 @@
 .village-donor-filter-grid label { display: grid; gap: 5px; font-size: .82rem; font-weight: 600; min-width: 0; }
 .village-donor-filter-grid input, .village-donor-filter-grid select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 38px; padding: 7px 9px; border: 1px solid #d8ccb5; border-radius: 9px; background: #fff; color: #172f40; font: inherit; }
 .village-donor-filter-count { padding: 8px 16px; font-size: .82rem; color: #675b45; }
+
+/* Phase 24B.1 — Village activity editor and register */
+[data-village-panel="activities"] .va-activity-card {
+  background: #fffdf8;
+  border: 1px solid #e5dccb;
+  border-radius: 14px;
+  padding: clamp(16px, 3vw, 26px);
+  margin-bottom: 18px;
+  text-align: left;
+}
+[data-village-panel="activities"] .va-activity-form[hidden] {
+  display: none !important;
+}
+[data-village-panel="activities"] .va-activity-card h4 {
+  margin: 0 0 20px;
+  font-size: 1.15rem;
+  color: #173f31;
+}
+.va-activity-fields, .va-activity-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+  align-items: start;
+}
+.va-activity-filters {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  margin-bottom: 14px;
+}
+.va-activity-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #253b32;
+}
+.va-activity-card input:not([type="checkbox"]),
+.va-activity-card select,
+.va-activity-card textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #cfc5b2;
+  border-radius: 9px;
+  background: #fff;
+  color: #172e27;
+  font: inherit;
+  font-weight: 400;
+}
+.va-activity-card textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+.va-activity-card :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid #1f5a3a;
+  outline-offset: 2px;
+}
+.va-activity-wide, .va-activity-publish {
+  grid-column: 1 / -1;
+}
+.va-activity-card .va-activity-publish {
+  flex-direction: row;
+  align-items: flex-start;
+  padding: 13px;
+  background: #f7f3e9;
+  border: 1px solid #e5dccb;
+  border-radius: 9px;
+  gap: 10px;
+}
+.va-activity-publish input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: #1f5a3a;
+}
+.va-activity-publish small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  color: #68746d;
+}
+.va-activity-form .village-admin-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.va-activity-form .va-activity-save {
+  background: #1f5a3a;
+  color: #fff;
+}
+.va-activity-register #vaActivityMessage {
+  margin: 0 0 12px;
+  color: #68746d;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.va-activity-register .village-donor-table {
+  min-width: 540px;
+}
+.va-activity-register .village-donor-table td:first-child {
+  overflow-wrap: anywhere;
+  max-width: 340px;
+}
+.va-activity-register td button {
+  border: 1px solid #cfc5b2;
+  border-radius: 8px;
+  background: white;
+  color: #1f5a3a;
+  padding: 7px 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.va-activity-card button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media (max-width: 600px) {
+  .va-activity-fields, .va-activity-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .va-activity-form .village-admin-actions button {
+    flex: 1 1 120px;
+  }
+}
+
+.va-activity-view {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.va-activity-view button {padding:9px 14px;border:1px solid #cfc5b2;border-radius:8px;background:#fff;color:#1f5a3a;font-weight:700;cursor:pointer}
+.va-activity-view button[aria-pressed="true"] {background:#1f5a3a;color:#fff;border-color:#1f5a3a}
+.va-activity-register td button {margin:2px 4px 2px 0}
+.va-activity-register td .va-activity-delete {color:#a12d24;border-color:#d9aaa3}
+
+[data-village-panel="expenses"] .va-activity-card {background:#fffdf8;border:1px solid #e5dccb;border-radius:14px;padding:clamp(16px,3vw,26px);margin-bottom:18px;text-align:left}
+[data-village-panel="expenses"] .va-activity-form[hidden] {display:none!important}
+[data-village-panel="expenses"] h4 {margin:0 0 20px;color:#173f31}
+.ve-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:16px}
+.ve-summary div {padding:14px;border:1px solid #e5dccb;border-radius:9px;background:#fff}
+.ve-summary strong {display:block;font-size:1.2rem;color:#1f5a3a;margin-top:6px}
+.ve-card p,#veCount {color:#68746d;font-size:.9rem}
+.va-activity-register .ve-table {min-width:960px}
+
+.ve-assist {padding:16px;margin-bottom:20px;border:1px solid #e5dccb;border-radius:10px;background:#f7f3e9}
+.ve-assist h5 {margin:0 0 8px;font-size:1rem;color:#173f31}
+.ve-assist p,.ve-assist small {color:#536359;font-size:.88rem}
+.ve-assist details {margin:14px 0}
+.ve-assist summary {cursor:pointer;font-weight:700;color:#173f31}
+.ve-assist .village-admin-actions {justify-content:flex-start;margin-top:12px}
+.ve-assist #veBillImage {max-width:100%;max-height:300px;object-fit:contain;margin:10px 0}
+.ve-assist [hidden] {display:none!important}
+.ve-bill-item {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin:12px 0}
+.ve-bill-item button,#veClearBill {padding:10px;border:1px solid #cfc5b2;border-radius:8px;background:white;color:#a12d24;cursor:pointer}
+@media(max-width:600px){.ve-bill-item{grid-template-columns:repeat(2,minmax(0,1fr))}.ve-bill-item label:first-child{grid-column:1/-1}}
