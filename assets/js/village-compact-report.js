@@ -26,13 +26,28 @@
   const parts = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
   const part = k => parts.find(p=>p.type===k).value;
   const filename = "Bodabanda-donations-compact-"+part("year")+"-"+part("month")+"-"+part("day")+".pdf";
-  const rows = Array.from(report.querySelectorAll("tbody tr")).map(r=>Array.from(r.cells,c=>c.textContent.trim()));
+  const rows = Array.from(report.querySelectorAll("#publicCashReport tbody tr")).map(r=>Array.from(r.cells,c=>c.textContent.trim()));
   const totals = Array.from(report.querySelectorAll(".summary-card strong"),e=>e.textContent.trim());
   const meta = report.querySelector(".report-meta")?.textContent.trim().replace(/^Generated:\s*/,"") || "";
   const columns = [0,1,3,4,5,6];
   const headings = ["క్ర.సం.","దాత పేరు","హామీ (₹)","అందినవి (₹)","బాకీ (₹)","స్థితి"];
   const widths = [6,40,13,13,13,15];
-  function makePage(chunk,index,count,logo) {
+  const contributions=Array.from(report.querySelectorAll(".vn-public-group"),group=>({
+    title:group.querySelector("h3").textContent,
+    rows:Array.from(group.querySelectorAll("tbody tr"),r=>Array.from(r.cells,c=>c.textContent.trim()))
+  }));
+  const pages=[];
+  const contributionCount=contributions.reduce((sum,g)=>sum+g.rows.length,0);
+  const contributionChars=contributions.reduce((sum,g)=>sum+g.rows.reduce((n,r)=>n+r.join(" ").length,0),0);
+  // Keep small current registers together; large registers retain numbered pages.
+  if(rows.length<=26 && contributionCount<=3 && contributionChars<=900){
+    pages.push({sections:[...contributions,{rows}]});
+  }else{
+    for(const group of contributions)for(let i=0;i<group.rows.length;i+=6)
+      pages.push({sections:[{title:group.title,rows:group.rows.slice(i,i+6)}]});
+    for(let i=0;i<rows.length;i+=26)pages.push({sections:[{rows:rows.slice(i,i+26)}]});
+  }
+  function makePage(sections,index,count,logo) {
     const page = document.createElement("div");
     page.style.cssText="box-sizing:border-box;width:725px;padding:8px;background:white;color:#183c32;font:12px/1.35 'Nirmala UI','Noto Sans Telugu','Segoe UI',sans-serif;text-align:left;margin:0;";
     const brand=document.createElement("div");
@@ -55,26 +70,30 @@
     line(meta+" | నమోదులు: "+rows.length,11);
     line("మొత్తం హామీ: "+totals[0]+"   అందినవి: "+totals[1],13);
     line("అందవలసిన మొత్తం: "+totals[2],16,"#8d2419");
+    for(const {title,rows:chunk} of sections){
+    if(title)line(title,16);
+    else if(contributions.length)line("నగదు విరాళాలు",16);
     const table=document.createElement("table");
     table.style.cssText="width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin-top:10px;font-size:12px;";
     const cg=table.createColGroup?table.createColGroup():document.createElement("colgroup");
-    widths.forEach(w=>{const c=document.createElement("col");c.style.width=w+"%";cg.appendChild(c);});
+    (title?[25,39,12,12,12]:widths).forEach(w=>{const c=document.createElement("col");c.style.width=w+"%";cg.appendChild(c);});
     table.appendChild(cg);
     const cell=(row,value,i,head=false)=>{
       const c=document.createElement(head?"th":"td");c.textContent=value;
-      c.style.cssText="border:1px solid #bfc1b7;padding:3px 4px;line-height:1.28;overflow-wrap:anywhere;vertical-align:middle;text-align:"+(head||i===0||i===5?"center":i===1?"left":"right")+";";
+      c.style.cssText="border:1px solid #bfc1b7;padding:3px 4px;line-height:1.28;overflow-wrap:anywhere;vertical-align:middle;text-align:"+(head?"center":title?(i<=1?"left":i===4?"center":"right"):(i===0||i===5?"center":i===1?"left":"right"))+";";
       if(head)c.style.background="#f4eedc";
       row.appendChild(c);
     };
     const header=table.createTHead().insertRow();
-    headings.forEach((h,i)=>cell(header,h,i,true));
+    (title?["దాత పేరు","విరాళం వివరాలు","హామీ","అందినవి","స్థితి"]:headings).forEach((h,i)=>cell(header,h,i,true));
     const body=table.createTBody();
-    chunk.forEach(r=>{const tr=body.insertRow();columns.forEach((c,i)=>cell(tr,r[c],i));});
-    if(index===count-1){
+    chunk.forEach(r=>{const tr=body.insertRow();(title?[0,1,2,3,4]:columns).forEach((c,i)=>cell(tr,r[c],i));});
+    if(!title&&index===count-1){
       const tr=body.insertRow();
       ["","మొత్తం",...totals,""].forEach((v,i)=>cell(tr,v,i,true));
     }
     page.appendChild(table);
+    }
     line("పేజీ "+(index+1)+" / "+count,10);
     return page;
   }
@@ -103,11 +122,11 @@
       logo.alt="శ్రీ సీతారాములు";
       logo.src=new URL("../assets/images/village/sita_rama_family.png",location.href).href;
       await logo.decode();
-      const count=Math.ceil(rows.length/26);
+      const count=pages.length;
       let pdf;
       const pngs=[];
       for(let i=0;i<count;i++){
-        const page=makePage(rows.slice(i*26,(i+1)*26),i,count,logo);
+        const page=makePage(pages[i].sections,i,count,logo);
         const worker=window.html2pdf().set({
           margin:9,jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
           image:{type:"jpeg",quality:.96},pagebreak:{mode:[]},

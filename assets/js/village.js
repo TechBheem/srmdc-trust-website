@@ -233,6 +233,39 @@
   }
 
   let publicVillageDonationRows = [];
+  let publicNonMonetaryRows = null;
+  let publicNonMonetaryLoad = 0;
+  const nonMonetaryTypes = {land:"భూమి",materials:"నిర్మాణ సామగ్రి",gold_silver:"బంగారం, వెండి",idols:"విగ్రహాలు",equipment:"పరికరాలు",food:"అన్నదానం",labour:"శ్రమదానం",services:"సేవలు",other:"ఇతర"};
+  function publicNonMonetaryHtml(rows) {
+    const esc=escapeVillagePublicHtml;
+    const qty=n=>new Intl.NumberFormat("en-IN",{maximumFractionDigits:3}).format(n);
+    const group=(title,items)=>items.length?'<section class="vn-public-group"><h3>'+title+'</h3><div class="vn-public-scroll"><table class="vn-public-table"><thead><tr><th>దాత పేరు</th><th>విరాళం వివరాలు</th><th>హామీ</th><th>అందినవి</th><th>స్థితి</th></tr></thead><tbody>'+items.map(r=>'<tr>'+[r.donor_name,(r.category==="land"?"":(nonMonetaryTypes[r.category]||"ఇతర")+" — ")+r.description,qty(r.quantity)+" "+r.unit,qty(r.received_quantity)+" "+r.unit,Number(r.received_quantity)===Number(r.quantity)?"పూర్తిగా అందినవి":Number(r.received_quantity)>0?"పాక్షికంగా అందినవి":"హామీ"].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></section>':"";
+    return group("భూమి విరాళాలు",rows.filter(r=>r.category==="land"))+group("ఇతర విరాళాలు",rows.filter(r=>r.category!=="land"));
+  }
+  async function loadPublicNonMonetary(client) {
+    const token=++publicNonMonetaryLoad;
+    const panel=document.getElementById("publicNonMonetary");
+    publicNonMonetaryRows=null;
+    panel.hidden=false;panel.textContent="భూమి మరియు ఇతర విరాళాలు లోడ్ అవుతున్నాయి…";
+    try {
+      const rows=[];
+      for(let offset=0;;offset+=500){
+        const {data,error}=await client.rpc("get_bodabanda_public_non_monetary").range(offset,offset+499);
+        if(token!==publicNonMonetaryLoad)return;
+        if(error)throw error;
+        rows.push(...(data||[]));
+        if(!data||data.length<500)break;
+      }
+      publicNonMonetaryRows=rows;
+      panel.innerHTML=publicNonMonetaryHtml(rows);
+      panel.hidden=!rows.length;
+    } catch(e) {
+      if(token!==publicNonMonetaryLoad)return;
+      panel.textContent="ఇతర విరాళాల వివరాలు ప్రస్తుతం అందుబాటులో లేవు.";
+      console.error("Non-monetary report load failed",e);
+    }
+  }
+
 
   function publicDonationCsvCell(value) {
     const text = String(value ?? "");
@@ -436,7 +469,7 @@
       "type",
       reportType
     );
-    reportUrl.searchParams.set("v", "20261208-phase24d4");
+    reportUrl.searchParams.set("v", "20261208-phase24e3a");
 
     const reportUrlHref =
       reportUrl.href;
@@ -474,6 +507,7 @@
   }
 
   function printPublicVillageDonations() {
+    if(publicNonMonetaryRows===null){alert("Other donations are not loaded. Refresh the village page and try again.");return;}
     const rows =
       publicDonationReportRows();
 
@@ -1024,7 +1058,12 @@
 
           </section>
 
-          <table>
+          <style>
+            .vn-public-group{margin:8px 0;break-inside:auto}.vn-public-group h3{font-size:14px;background:#f4eedc;color:#24543d;padding:5px 8px;margin:4px 0;break-after:avoid}
+            .vn-public-table{table-layout:fixed}.vn-public-table th:nth-child(1){width:25%}.vn-public-table th:nth-child(2){width:39%}.vn-public-table th:nth-child(n+3){width:12%}.vn-public-table td{white-space:normal;overflow-wrap:anywhere}
+          </style>
+          ${publicNonMonetaryHtml(publicNonMonetaryRows)}
+          <table id="publicCashReport">
 
             <colgroup>
               <col class="serial">
@@ -1115,7 +1154,7 @@
           </button>
         </div>
 
-        <script src="../assets/js/village-compact-report.js?v=20261208-phase24d4"><\/script>
+        <script src="../assets/js/village-compact-report.js?v=20261208-phase24e3a"><\/script>
       </body>
       </html>
     `;
@@ -1476,6 +1515,8 @@ function bindPublicDonationReportActions() {
 
     const villageId =
       villageResult.data.id;
+
+    await loadPublicNonMonetary(client);
 
     const results =
       await Promise.all([
