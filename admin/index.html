@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261207-phase24c2a"
+    href="../assets/css/village-admin.css?v=20261208-phase24e1"
   >
 </head>
 
@@ -1726,6 +1726,31 @@
           &#x0C28;&#x0C2E;&#x0C4B;&#x0C26;&#x0C41; &#x0C1A;&#x0C47;&#x0C38;&#x0C3F;&#x0C28; &#x0C1A;&#x0C46;&#x0C32;&#x0C4D;&#x0C32;&#x0C3F;&#x0C02;&#x0C2A;&#x0C41;&#x0C32;&#x0C41; &#x0C2E;&#x0C3E;&#x0C24;&#x0C4D;&#x0C30;&#x0C2E;&#x0C47; &#x0C05;&#x0C02;&#x0C26;&#x0C3F;&#x0C28; &#x0C2E;&#x0C4A;&#x0C24;&#x0C4D;&#x0C24;&#x0C02;&#x0C32;&#x0C4B; &#x0C15;&#x0C32;&#x0C41;&#x0C38;&#x0C4D;&#x0C24;&#x0C3E;&#x0C2F;&#x0C3F;.
         </p>
 
+        <section id="vnRegister" class="vn-register">
+          <div class="vn-heading"><div><p>NON-MONETARY CONTRIBUTIONS</p><h3>భూమి మరియు ఇతర విరాళాలు</h3><span>Land, materials and services — separate from monetary totals.</span></div><button type="button" id="vnNew" disabled>+ New Donation</button></div>
+          <div class="vn-metrics"><div>Active donations<strong id="vnCount">—</strong></div><div>Land donations<strong id="vnLandCount">—</strong></div><div>Fully received<strong id="vnReceivedCount">—</strong></div></div>
+          <p id="vnMessage" role="status" aria-live="polite"></p>
+          <form id="vnForm" hidden>
+            <h4 id="vnTitle">New Donation</h4>
+            <div class="vn-grid">
+              <label>దాత పేరు / Donor name *<input name="donor_name" required maxlength="200"></label>
+              <label>విరాళం రకం / Type *<select name="category"></select></label>
+              <label class="vn-wide">విరాళం వివరాలు / Description *<input name="description" required maxlength="1000"></label>
+              <label>హామీ పరిమాణం / Pledged quantity *<input name="quantity" type="number" min="0.001" max="99999999999" step="0.001" required></label>
+              <label>అందిన పరిమాణం / Received quantity *<input name="received_quantity" type="number" min="0" max="99999999999" step="0.001" value="0" required></label>
+              <label>Unit *<input name="unit" required maxlength="50" placeholder="Cents, bags, kg, days"></label>
+              <label>Date *<input name="donation_date" type="date" required></label>
+              <label>Estimated value (₹, optional)<input name="estimated_value" type="number" min="0" max="999999999999" step="0.01"></label>
+              <label data-vn-land>Survey number (private)<input name="survey_number" maxlength="200"></label>
+              <label data-vn-land>Registration reference (private)<input name="registration_reference" maxlength="200"></label>
+              <label class="vn-wide">Private notes<textarea name="notes" maxlength="4000"></textarea></label>
+              <label class="vn-wide vn-check"><input type="checkbox" name="is_published"> Mark for future public display (not published yet)</label>
+            </div>
+            <div class="vn-actions"><button type="submit">Save Donation</button><button type="button" id="vnCancel">Cancel</button></div>
+          </form>
+          <div class="vn-actions"><button type="button" id="vnActive" aria-pressed="true">Active</button><button type="button" id="vnTrash" aria-pressed="false">Recycle Bin</button><label>Search<input id="vnSearch" type="search" placeholder="Donor or description"></label><label>Category<select id="vnCategory"></select></label></div>
+          <div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Donor</th><th>Type / Details</th><th>Pledged</th><th>Received</th><th>Status</th><th>Actions</th></tr></thead><tbody id="vnRows"></tbody></table></div>
+        </section>
       </section>
 
 
@@ -2559,8 +2584,9 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261207-phase24c"
+    src="../assets/js/village-admin.js?v=20261208-phase24e2a"
   ></script>
+  <script src="../assets/js/village-non-monetary.js?v=20261208-phase24e2"></script>
   <script src="../assets/js/village-activities-admin.js?v=20261207-phase24c"></script>
   <script src="../assets/js/village-expenses-admin.js?v=20261207-phase24c2a"></script>
   <script src="../assets/js/village-expense-bill-assistant.js?v=20261207-phase24c2a"></script>

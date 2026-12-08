@@ -2115,3 +2115,30 @@
 .ve-bill-item {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin:12px 0}
 .ve-bill-item button,#veClearBill {padding:10px;border:1px solid #cfc5b2;border-radius:8px;background:white;color:#a12d24;cursor:pointer}
 @media(max-width:600px){.ve-bill-item{grid-template-columns:repeat(2,minmax(0,1fr))}.ve-bill-item label:first-child{grid-column:1/-1}}
+
+/* Phase 24E — non-monetary contributions */
+.vn-register{margin:28px 0 12px;background:#fffdf7;border:1px solid #dfd5b9;border-radius:18px;padding:clamp(14px,3vw,24px);color:#204b3b}
+.vn-register [hidden]{display:none!important}
+.vn-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #e4d6b6}
+.vn-heading p{margin:0;color:#806729;font-size:11px;font-weight:800;letter-spacing:.08em}
+.vn-heading h3{margin:5px 0;color:#23553c}
+.vn-heading span{color:#596b60;font-size:14px}
+.vn-register button{border:1px solid #2e694d;border-radius:8px;background:#fff;color:#24563e;padding:9px 13px;font-weight:700;cursor:pointer}
+.vn-register button[type=submit],.vn-register #vnNew,.vn-register button[aria-pressed=true]{background:#205b40;color:#fff}
+.vn-register button:disabled{opacity:.55;cursor:not-allowed}
+.vn-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.vn-metrics>div{background:#f7f1df;border:1px solid #e3d6b5;border-radius:12px;padding:12px;font-size:13px}
+.vn-metrics strong{display:block;font-size:23px;margin-top:4px;color:#963c28}
+.vn-register form{background:#fff;border:1px solid #ded5bd;border-radius:12px;padding:16px;margin:16px 0}
+.vn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.vn-wide{grid-column:1/-1}
+.vn-register label{display:flex;flex-direction:column;gap:6px;font-weight:650;font-size:13px}
+.vn-register input:not([type=checkbox]),.vn-register select,.vn-register textarea{box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #c9c5b3;border-radius:7px;background:#fff;color:#18382a;font:inherit}
+.vn-register textarea{min-height:85px}
+.vn-register .vn-check{flex-direction:row;align-items:center;background:#f6f1e5;padding:12px;border-radius:8px}
+.vn-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:14px 0}
+.vn-actions label{flex:1;min-width:130px}
+.vn-register td button{margin:2px;font-size:12px}
+.vn-register td{overflow-wrap:anywhere}
+.vn-register .vn-status{display:inline-block;background:#e8f2e8;border-radius:12px;padding:4px 9px;white-space:nowrap}
+@media(max-width:600px){.vn-grid{grid-template-columns:1fr}.vn-metrics{grid-template-columns:1fr}.vn-register{padding:12px}.vn-actions label{min-width:100%}}

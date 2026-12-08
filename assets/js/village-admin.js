@@ -37,6 +37,7 @@
   }
 
   function openTab(name) {
+    if (name === "donations") window.SRMDCNonMonetary?.load(state.currentVillage?.id);
     if (name === "expenses") window.SRMDCExpensesAdmin?.load(state.currentVillage?.id);
     if (name === "activities") window.SRMDCActivitiesAdmin?.load(state.currentVillage?.id);
     document.querySelectorAll(".village-admin-tab").forEach((button) => {
@@ -171,6 +172,7 @@
     }
 
     state.currentVillage = village;
+    window.SRMDCNonMonetary?.load(village.id);
     window.SRMDCActivitiesAdmin?.load(village.id);
     window.SRMDCExpensesAdmin?.load(village.id);
 
@@ -659,6 +661,19 @@
     report.id = "donorPdfContent";
     while (print.nextSibling) report.appendChild(print.nextSibling);
     doc.body.appendChild(report);
+    const header = report.querySelector("header");
+    if (header) {
+      const copy = doc.createElement("div");
+      while (header.firstChild) copy.appendChild(header.firstChild);
+      const logo = doc.createElement("img");
+      logo.src = new URL("../assets/images/village/sita_rama_family.png", window.location.href).href;
+      logo.alt = "శ్రీ సీతారాములు";
+      logo.style.cssText = "width:76px;height:76px;object-fit:contain;align-self:center;";
+      copy.style.cssText = "min-width:0;grid-column:2;";
+      logo.style.gridColumn = "3";
+      header.style.cssText = "display:grid;grid-template-columns:80px minmax(0,1fr) 80px;align-items:center;gap:4px;";
+      header.append(copy,logo);
+    }
     const toolbar = doc.createElement("div");
     toolbar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px";
     print.before(toolbar);
@@ -673,6 +688,9 @@
     };
     const download = makeButton("Download PDF");
     const share = makeButton("Share PDF");
+    const downloadImage = makeButton("Download Image (PNG)");
+    const shareImage = makeButton("Share Image");
+    const controls = [download, share, downloadImage, shareImage];
     const notice = doc.createElement("p");
     notice.setAttribute("role","status");
     toolbar.appendChild(notice);
@@ -681,7 +699,8 @@
     toolbar.id = "donorPdfToolbar";
     doc.head.appendChild(style);
     const filename = "SRMDC-donation-report-" + orientation + "-" + new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).replaceAll("/","-") + ".pdf";
-    let file = null, pending = null, library = null;
+    const imageName = filename.replace(/\.pdf$/, ".png");
+    let file = null, image = null, pending = null, library = null;
     const loadLibrary = () => {
       if (win.html2pdf) return Promise.resolve();
       if (!library) library = new Promise((resolve,reject)=>{
@@ -693,14 +712,15 @@
       });
       return library;
     };
-    const prepare = () => {
-      if(file) return Promise.resolve(file);
-      if(pending) return pending;
+    const prepare = (asImage=false) => {
+      if(asImage ? image : file) return Promise.resolve(asImage ? image : file);
+      if(pending) return Promise.reject(new Error("Another export is in progress."));
       pending = (async()=>{
-        notice.textContent = "Preparing PDF...";
-        download.disabled = share.disabled = true;
+        notice.textContent = asImage ? "Preparing image..." : "Preparing PDF...";
+        controls.forEach(button => button.disabled = true);
         await loadLibrary();
         if(doc.fonts?.ready) await doc.fonts.ready;
+        await Promise.all(Array.from(report.querySelectorAll("img"), img => img.decode()));
         // PHASE 23B.4: Keep the capture origin identical in the live and cloned DOM.
         // The previous artificial windowWidth shifted the centered capture element.
         const scale = 2;
@@ -720,7 +740,7 @@
               if(capture) pinCapture(capture);
             }},
           jsPDF:{unit:"mm",format:"a4",orientation},
-          pagebreak:{mode:["css"],avoid:["tr","header"]}
+          pagebreak:asImage ? {mode:[]} : {mode:["css"],avoid:["tr","header"]}
         }).from(report).toContainer();
         const container = await worker.get("container");
         pinCapture(container);
@@ -736,6 +756,12 @@
              canvas.height < Math.floor(bounds.height*scale)-2) {
             throw new Error("Incomplete PDF capture.");
           }
+          if(asImage) {
+            const png = await new Promise((resolve,reject) =>
+              canvas.toBlob(b => b && b.size > 100 ? resolve(b) : reject(new Error("PNG generation failed.")), "image/png"));
+            image = new win.File([png],imageName,{type:"image/png"});
+            return image;
+          }
           const blob = await worker.toPdf().outputPdf("blob");
           if(!blob || blob.size<100) throw new Error("PDF generation failed.");
           file = new win.File([blob],filename,{type:"application/pdf"});
@@ -745,15 +771,40 @@
             container.parentElement.remove();
           }
         }
-      })().finally(()=>{pending=null;download.disabled=share.disabled=false;});
+      })().finally(()=>{pending=null;controls.forEach(button => button.disabled=false);});
       return pending;
     };
-    const save = result => {
+    const save = (result, name=filename) => {
       const url = win.URL.createObjectURL(result);
-      const a = doc.createElement("a");a.href=url;a.download=filename;
+      const a = doc.createElement("a");a.href=url;a.download=name;
       doc.body.appendChild(a);a.click();a.remove();
       win.setTimeout(()=>win.URL.revokeObjectURL(url),60000);
     };
+    downloadImage.addEventListener("click",async()=>{
+      try {
+        save(await prepare(true),imageName);
+        notice.textContent="Image downloaded. Attach it in WhatsApp if needed.";
+      } catch(e) { notice.textContent=(e?.message || "Image unavailable.")+" Use Download PDF for longer reports."; }
+    });
+    shareImage.addEventListener("click",async()=>{
+      try {
+        if(!image) {
+          await prepare(true);
+          notice.textContent="Image ready. Tap Share Image again to choose an app.";
+          return;
+        }
+        const payload={files:[image],title:doc.title};
+        if(typeof win.navigator.share==="function" && typeof win.navigator.canShare==="function" && win.navigator.canShare(payload)){
+          await win.navigator.share(payload);
+          notice.textContent="Image share dialog completed.";
+        } else {
+          save(image,imageName);
+          notice.textContent="Direct sharing is not supported here. Attach the downloaded PNG in WhatsApp.";
+        }
+      } catch(e) {
+        notice.textContent=e?.name==="AbortError"?"Sharing cancelled.":"Image sharing unavailable. Use Download Image (PNG) or Download PDF.";
+      }
+    });
     const error = e => { notice.textContent = (e?.message || "PDF unavailable.") + " You can still use Print / Save as PDF."; };
     download.addEventListener("click",async()=>{
       try {save(await prepare());notice.textContent="PDF downloaded. Attach it in WhatsApp if needed.";}
@@ -776,6 +827,16 @@
         }
       }catch(e){if(e?.name==="AbortError") notice.textContent="Sharing cancelled.";else error(e);}
     });
+  }
+
+  function nonMonetaryReportHtml(rows) {
+    const esc=escapeVillageHtml;
+    const types={land:"భూమి",materials:"నిర్మాణ సామగ్రి",gold_silver:"బంగారం, వెండి",idols:"విగ్రహాలు",equipment:"పరికరాలు",food:"అన్నదానం",labour:"శ్రమదానం",services:"సేవలు",other:"ఇతర"};
+    const fmt=n=>new Intl.NumberFormat("en-IN",{maximumFractionDigits:3}).format(n);
+    const status=r=>Number(r.received_quantity)===Number(r.quantity)?"పూర్తిగా అందినవి":Number(r.received_quantity)>0?"పాక్షికంగా అందినవి":"హామీ";
+    const section=(title,records)=>records.length? '<section class="vn-report"><h3>'+title+'</h3><table><thead><tr><th>దాత పేరు</th><th>విరాళం వివరాలు</th><th>హామీ</th><th>అందినవి</th><th>స్థితి</th></tr></thead><tbody>'+records.map(r=>'<tr>'+[r.donor_name,(r.category==="land"?"":(types[r.category]||"ఇతర")+" — ")+r.description,fmt(r.quantity)+" "+r.unit,fmt(r.received_quantity)+" "+r.unit,status(r)].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></section>':"";
+    if(!rows.length)return "";
+    return '<style>.vn-report{margin:8px 0;color:#204b3b}.vn-report h3,.vn-cash-heading{margin:6px 0;padding:5px 8px;background:#f4eedc;color:#24543d;font-size:14px;border:1px solid #d9c9a3}.vn-report table{table-layout:fixed;font-size:11px}.vn-report th,.vn-report td{padding:4px;overflow-wrap:anywhere;white-space:normal;text-align:left;width:auto}.vn-report th:nth-child(1){width:25%}.vn-report th:nth-child(2){width:39%}.vn-report th:nth-child(3),.vn-report th:nth-child(4),.vn-report th:nth-child(5){width:12%}.vn-report h3{break-after:avoid}</style>'+section("భూమి విరాళాలు",rows.filter(r=>r.category==="land"))+section("ఇతర విరాళాలు",rows.filter(r=>r.category!=="land"))+'<h3 class="vn-cash-heading">నగదు విరాళాలు</h3>';
   }
 
   function printDonorReport(report) {
@@ -818,7 +879,7 @@
       <p>నివేదిక తేదీ: ${esc(date)} | దాతల సంఖ్య: ${report.data.length}</p>
       <div class="summary"><span>మొత్తం హామీ: ₹${fmt(report.total[4])}</span><span>అందినవి: ₹${fmt(report.total[5])}</span><span>అందవలసినవి: ₹${fmt(report.total[6])}</span></div>
       ${filters.length ? '<p>'+filters.map(esc).join(" | ")+'</p>' : ""}
-      </header><table><thead><tr>${cells(header,"th")}</tr></thead><tbody>${report.data.map(r=>'<tr>'+cells(display(r),"td")+'</tr>').join("")}</tbody><tfoot><tr>${cells(total,"th")}</tr></tfoot></table><p>గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
+      </header>${nonMonetaryReportHtml(report.nonMonetary||[])}<table><thead><tr>${cells(header,"th")}</tr></thead><tbody>${report.data.map(r=>'<tr>'+cells(display(r),"td")+'</tr>').join("")}</tbody><tfoot><tr>${cells(total,"th")}</tr></tfoot></table><p>గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
     win.document.close();
     win.document.getElementById("printReport").addEventListener("click",()=>win.print());
     attachDonorPdfActions(win, "landscape");
@@ -861,7 +922,7 @@
       @page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{font:13px/1.35 "Noto Sans Telugu","Nirmala UI",Arial,sans-serif;color:#183d31;margin:0 auto;padding:12px;max-width:760px}header{text-align:center;border-bottom:2px solid #a66737;margin-bottom:8px;padding:5px 0 8px}h1{font-size:19px;color:#933624;margin:3px 0}h2{font-size:18px;margin:5px 0}p{margin:3px 0}.total{font-size:19px;font-weight:bold;color:#933624}.amount{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9c4b8;padding:3px 5px;overflow-wrap:anywhere}th{background:#f3eee3}td:first-child,th:first-child{text-align:center;width:6%}tr{break-inside:avoid}thead{display:table-header-group}tfoot{display:table-row-group}button{padding:7px 12px;margin-bottom:8px}.note{font-size:10px;color:#655b4b}@media print{button{display:none}body{padding:0;max-width:none}header{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
       </style></head><body><button id="compactPrint">Print / Save as PDF</button><header><p>॥ శ్రీ రామ జయం ॥</p><h1>శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్</h1><p>గ్రామం: ${esc(report.villageName)}</p><h2>${esc(title)}</h2><p>తేదీ: ${esc(date)} | నమోదులు: ${report.data.length}</p>
       <p class="total">${singleAmount?esc(amountHeader)+": ₹"+fmt(report.total[amountIndex]):"అందవలసిన మొత్తం: ₹"+fmt(report.total[6])}</p>${details.length?"<p>"+details.map(esc).join(" | ")+"</p>":""}</header>
-      <table><thead><tr>${cells(headers,"th")}</tr></thead><tbody>${report.data.map(r=>"<tr>"+cells(rowCells(r),"td")+"</tr>").join("")}</tbody><tfoot><tr>${cells(totals,"th")}</tr></tfoot></table><p class="note">గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
+      ${nonMonetaryReportHtml(report.nonMonetary||[])}<table><thead><tr>${cells(headers,"th")}</tr></thead><tbody>${report.data.map(r=>"<tr>"+cells(rowCells(r),"td")+"</tr>").join("")}</tbody><tfoot><tr>${cells(totals,"th")}</tr></tfoot></table><p class="note">గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
     win.document.close();
     win.document.getElementById("compactPrint").addEventListener("click",()=>win.print());
     attachDonorPdfActions(win, "portrait");
@@ -884,8 +945,12 @@
           const rows=[...report.meta,report.header,...report.data,report.total];
           if(format==="csv") donorReportDownload(new Blob(["\uFEFF"+rows.map(r=>r.map(donorCsvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),"csv");
           else if(format==="xlsx") donorReportDownload(donorReportXlsx(rows),"xlsx");
-          else if(format==="compact") printCompactDonorReport(report);
-          else printDonorReport(report);
+          else {
+            if(!window.SRMDCNonMonetary)throw Error("Non-monetary report module unavailable. Refresh the admin page.");
+            report.nonMonetary=window.SRMDCNonMonetary.reportRows(state.currentVillage.id);
+            if(format==="compact") printCompactDonorReport(report);
+            else printDonorReport(report);
+          }
         } catch(error) { alert(error.message); }
       });
       menu.appendChild(item);

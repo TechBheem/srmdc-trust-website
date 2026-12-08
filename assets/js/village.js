@@ -436,6 +436,7 @@
       "type",
       reportType
     );
+    reportUrl.searchParams.set("v", "20261208-phase24d4");
 
     const reportUrlHref =
       reportUrl.href;
@@ -664,6 +665,7 @@
           }
 
           .brand-logo {
+              order: 3;
             position: relative;
             z-index: 1;
             display: flex;
@@ -679,6 +681,7 @@
           }
 
           .brand-copy {
+              order: 2;
             position: relative;
             z-index: 1;
             text-align: center;
@@ -1112,6 +1115,7 @@
           </button>
         </div>
 
+        <script src="../assets/js/village-compact-report.js?v=20261208-phase24d4"><\/script>
       </body>
       </html>
     `;
@@ -2458,6 +2462,7 @@ function bindPublicDonationReportActions() {
             }
 
             .brand-logo {
+              order: 3;
               position: relative;
               z-index: 1;
 
@@ -2476,6 +2481,7 @@ function bindPublicDonationReportActions() {
             }
 
             .brand-copy {
+              order: 2;
               position: relative;
               z-index: 1;
               text-align: center;
@@ -2694,7 +2700,7 @@ function bindPublicDonationReportActions() {
 
               .brand-header {
                 grid-template-columns:
-                  76px 1fr 20px;
+                  20px 1fr 76px;
 
                 padding: 12px 10px;
               }
