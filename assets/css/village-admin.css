@@ -2142,3 +2142,12 @@
 .vn-register td{overflow-wrap:anywhere}
 .vn-register .vn-status{display:inline-block;background:#e8f2e8;border-radius:12px;padding:4px 9px;white-space:nowrap}
 @media(max-width:600px){.vn-grid{grid-template-columns:1fr}.vn-metrics{grid-template-columns:1fr}.vn-register{padding:12px}.vn-actions label{min-width:100%}}
+
+/* Phase 24F: monetary donor recycle bin */
+.village-donor-recycle-tabs {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin:1rem 0}
+.village-donor-recycle-tabs button {border:1px solid #1b5946;background:#fffdf7;color:#1b5946;border-radius:9px;padding:.65rem 1rem;font-weight:700;cursor:pointer}
+.village-donor-recycle-tabs button[aria-pressed="true"] {background:#1b5946;color:#fff}
+.village-donor-recycle-tabs small {color:#52665e}
+.village-donor-row-actions .village-donor-recycle-action.remove {color:#9b302b;border-color:#d6a5a0}
+.village-donor-row-actions .village-donor-recycle-action.restore {color:#1b5946;border-color:#81ab98}
+.village-donor-row-actions .village-donor-recycle-action:disabled {opacity:.5;cursor:not-allowed}

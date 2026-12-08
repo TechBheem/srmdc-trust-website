@@ -433,7 +433,7 @@
         (item) => String(item || "").toLowerCase().includes(search)
       );
       return nameMatches &&
-        (!status || row.calculated_status === status) &&
+        (status ? row.calculated_status === status : !row.is_cancelled) &&
         (!from || (row.commitment_date && row.commitment_date >= from)) &&
         (!to || (row.commitment_date && row.commitment_date <= to)) &&
         (min === "" || row.committed >= Number(min)) &&
@@ -457,7 +457,17 @@
       return;
     }
 
-    const { filtered, invalid } = getDonorReport(rows);
+    const { filtered, invalid, status } = getDonorReport(rows);
+    for (const [id, selected, count] of [
+      ["villageDonorActive", status !== "Cancelled", rows.filter(r => !r.is_cancelled).length],
+      ["villageDonorRecycle", status === "Cancelled", rows.filter(r => r.is_cancelled).length]
+    ]) {
+      const button = el(id);
+      if (button) {
+        button.setAttribute("aria-pressed", String(selected));
+        button.textContent = (id === "villageDonorActive" ? "Active" : "Recycle Bin") + " (" + count + ")";
+      }
+    }
     setText("villageFilterCount", invalid
       ? "Invalid date or amount range."
       : `Showing ${filtered.length} of ${rows.length} records · Table totals exclude cancelled commitments`);
@@ -547,13 +557,18 @@
                   History
                 </button>
 
-                <button
+                ${row.is_cancelled ? "" : `<button
                   type="button"
                   class="secondary-button"
                   data-donor-edit="${escapeVillageHtml(row.id)}"
                   title="Edit commitment"
                 >
                   Edit
+                </button>`}
+                <button type="button" class="secondary-button village-donor-recycle-action ${row.is_cancelled ? "restore" : "remove"}"
+                  data-donor-recycle="${escapeVillageHtml(row.id)}"
+                  ${row.payment_count || row.received > 0 ? 'disabled title="Linked payment: use payment correction"' : ""}>
+                  ${row.is_cancelled ? "Restore" : "Delete"}
                 </button>
               </div>
             </td>
@@ -563,6 +578,31 @@
       .join("");
   }
 
+  async function changeDonorRecycleStatus(id, button) {
+    const village = state.currentVillage;
+    const row = state.donorRows.find(item => item.id === id);
+    if (!village || state.donorReportVillage !== village.id || !row) return;
+    if (row.payment_count || row.received > 0) {
+      setDonorStatus("Linked payments must be corrected before this record can be changed.");
+      return;
+    }
+    const cancel = !row.is_cancelled;
+    if (!window.confirm((cancel ? "Move to Recycle Bin: " : "Restore: ") + row.donor_name + "?")) return;
+    button.disabled = true;
+    try {
+      const {data, error} = await getClient().from("village_commitments")
+        .update({is_cancelled: cancel}).eq("id", id).eq("village_id", village.id)
+        .eq("is_cancelled", !cancel).select("id").single();
+      if (error || !data) throw new Error(error?.message || "Record not updated.");
+      if (state.currentVillage?.id !== village.id) return;
+      await loadDonors();
+      await loadOverview();
+      if (state.donorReportVillage === village.id) setDonorStatus(cancel ? "Moved to Recycle Bin." : "Donor restored.");
+    } catch (error) {
+      if (state.currentVillage?.id === village.id) setDonorStatus(error.message);
+    } finally { button.disabled = false; }
+  }
+
   // PHASE 23B: Filtered donor report export (read-only).
   function donorReportData() {
     const village = state.currentVillage;
@@ -570,6 +610,7 @@
       throw new Error("Load the current village donor register before exporting.");
     }
     const report = getDonorReport(state.donorRows);
+    if (report.status === "Cancelled") throw new Error("Switch to Active records to export a donation report.");
     if (report.invalid || !report.filtered.length) {
       throw new Error("No matching records or invalid filter range.");
     }
@@ -829,14 +870,15 @@
     });
   }
 
-  function nonMonetaryReportHtml(rows) {
+  function nonMonetaryReportHtml(rows, afterCash=false) {
     const esc=escapeVillageHtml;
     const types={land:"భూమి",materials:"నిర్మాణ సామగ్రి",gold_silver:"బంగారం, వెండి",idols:"విగ్రహాలు",equipment:"పరికరాలు",food:"అన్నదానం",labour:"శ్రమదానం",services:"సేవలు",other:"ఇతర"};
     const fmt=n=>new Intl.NumberFormat("en-IN",{maximumFractionDigits:3}).format(n);
     const status=r=>Number(r.received_quantity)===Number(r.quantity)?"పూర్తిగా అందినవి":Number(r.received_quantity)>0?"పాక్షికంగా అందినవి":"హామీ";
     const section=(title,records)=>records.length? '<section class="vn-report"><h3>'+title+'</h3><table><thead><tr><th>దాత పేరు</th><th>విరాళం వివరాలు</th><th>హామీ</th><th>అందినవి</th><th>స్థితి</th></tr></thead><tbody>'+records.map(r=>'<tr>'+[r.donor_name,(r.category==="land"?"":(types[r.category]||"ఇతర")+" — ")+r.description,fmt(r.quantity)+" "+r.unit,fmt(r.received_quantity)+" "+r.unit,status(r)].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></section>':"";
     if(!rows.length)return "";
-    return '<style>.vn-report{margin:8px 0;color:#204b3b}.vn-report h3,.vn-cash-heading{margin:6px 0;padding:5px 8px;background:#f4eedc;color:#24543d;font-size:14px;border:1px solid #d9c9a3}.vn-report table{table-layout:fixed;font-size:11px}.vn-report th,.vn-report td{padding:4px;overflow-wrap:anywhere;white-space:normal;text-align:left;width:auto}.vn-report th:nth-child(1){width:25%}.vn-report th:nth-child(2){width:39%}.vn-report th:nth-child(3),.vn-report th:nth-child(4),.vn-report th:nth-child(5){width:12%}.vn-report h3{break-after:avoid}</style>'+section("భూమి విరాళాలు",rows.filter(r=>r.category==="land"))+section("ఇతర విరాళాలు",rows.filter(r=>r.category!=="land"))+'<h3 class="vn-cash-heading">నగదు విరాళాలు</h3>';
+    if(afterCash)return section("ఇతర విరాళాలు",rows.filter(r=>r.category!=="land"));
+    return '<style>.vn-report{margin:8px 0;color:#204b3b}.vn-report h3,.vn-cash-heading{margin:6px 0;padding:5px 8px;background:#f4eedc;color:#24543d;font-size:14px;border:1px solid #d9c9a3}.vn-report table{table-layout:fixed;font-size:11px}.vn-report th,.vn-report td{padding:4px;overflow-wrap:anywhere;white-space:normal;text-align:left;width:auto}.vn-report th:nth-child(1){width:25%}.vn-report th:nth-child(2){width:39%}.vn-report th:nth-child(3),.vn-report th:nth-child(4),.vn-report th:nth-child(5){width:12%}.vn-report h3{break-after:avoid}</style>'+section("భూమి విరాళాలు",rows.filter(r=>r.category==="land"))+'<h3 class="vn-cash-heading">నగదు విరాళాలు</h3>';
   }
 
   function printDonorReport(report) {
@@ -879,7 +921,7 @@
       <p>నివేదిక తేదీ: ${esc(date)} | దాతల సంఖ్య: ${report.data.length}</p>
       <div class="summary"><span>మొత్తం హామీ: ₹${fmt(report.total[4])}</span><span>అందినవి: ₹${fmt(report.total[5])}</span><span>అందవలసినవి: ₹${fmt(report.total[6])}</span></div>
       ${filters.length ? '<p>'+filters.map(esc).join(" | ")+'</p>' : ""}
-      </header>${nonMonetaryReportHtml(report.nonMonetary||[])}<table><thead><tr>${cells(header,"th")}</tr></thead><tbody>${report.data.map(r=>'<tr>'+cells(display(r),"td")+'</tr>').join("")}</tbody><tfoot><tr>${cells(total,"th")}</tr></tfoot></table><p>గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
+      </header>${nonMonetaryReportHtml(report.nonMonetary||[])}<table><thead><tr>${cells(header,"th")}</tr></thead><tbody>${report.data.map(r=>'<tr>'+cells(display(r),"td")+'</tr>').join("")}</tbody><tfoot><tr>${cells(total,"th")}</tr></tfoot></table>${nonMonetaryReportHtml(report.nonMonetary||[],true)}<p>గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
     win.document.close();
     win.document.getElementById("printReport").addEventListener("click",()=>win.print());
     attachDonorPdfActions(win, "landscape");
@@ -922,7 +964,7 @@
       @page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{font:13px/1.35 "Noto Sans Telugu","Nirmala UI",Arial,sans-serif;color:#183d31;margin:0 auto;padding:12px;max-width:760px}header{text-align:center;border-bottom:2px solid #a66737;margin-bottom:8px;padding:5px 0 8px}h1{font-size:19px;color:#933624;margin:3px 0}h2{font-size:18px;margin:5px 0}p{margin:3px 0}.total{font-size:19px;font-weight:bold;color:#933624}.amount{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9c4b8;padding:3px 5px;overflow-wrap:anywhere}th{background:#f3eee3}td:first-child,th:first-child{text-align:center;width:6%}tr{break-inside:avoid}thead{display:table-header-group}tfoot{display:table-row-group}button{padding:7px 12px;margin-bottom:8px}.note{font-size:10px;color:#655b4b}@media print{button{display:none}body{padding:0;max-width:none}header{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
       </style></head><body><button id="compactPrint">Print / Save as PDF</button><header><p>॥ శ్రీ రామ జయం ॥</p><h1>శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్</h1><p>గ్రామం: ${esc(report.villageName)}</p><h2>${esc(title)}</h2><p>తేదీ: ${esc(date)} | నమోదులు: ${report.data.length}</p>
       <p class="total">${singleAmount?esc(amountHeader)+": ₹"+fmt(report.total[amountIndex]):"అందవలసిన మొత్తం: ₹"+fmt(report.total[6])}</p>${details.length?"<p>"+details.map(esc).join(" | ")+"</p>":""}</header>
-      ${nonMonetaryReportHtml(report.nonMonetary||[])}<table><thead><tr>${cells(headers,"th")}</tr></thead><tbody>${report.data.map(r=>"<tr>"+cells(rowCells(r),"td")+"</tr>").join("")}</tbody><tfoot><tr>${cells(totals,"th")}</tr></tfoot></table><p class="note">గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
+      ${nonMonetaryReportHtml(report.nonMonetary||[])}<table><thead><tr>${cells(headers,"th")}</tr></thead><tbody>${report.data.map(r=>"<tr>"+cells(rowCells(r),"td")+"</tr>").join("")}</tbody><tfoot><tr>${cells(totals,"th")}</tr></tfoot></table>${nonMonetaryReportHtml(report.nonMonetary||[],true)}<p class="note">గమనిక: రద్దు చేసిన హామీలు మొత్తాల్లో చేర్చబడవు.</p></body></html>`);
     win.document.close();
     win.document.getElementById("compactPrint").addEventListener("click",()=>win.print());
     attachDonorPdfActions(win, "portrait");
@@ -1075,6 +1117,7 @@
           ...commitment,
           committed,
           received,
+          payment_count: payments.length,
           pending,
           calculated_status:
             donorStatus(commitment, received),
@@ -7582,6 +7625,11 @@ el("villageTemplePaymentForm")?.addEventListener(
       donorTableBody.addEventListener(
         "click",
         async (event) => {
+          const recycleButton = event.target.closest("[data-donor-recycle]");
+          if (recycleButton) {
+            await changeDonorRecycleStatus(recycleButton.dataset.donorRecycle, recycleButton);
+            return;
+          }
           const historyButton =
             event.target.closest(
               "[data-donor-history]"
@@ -7680,6 +7728,12 @@ const taxDonationType =
 
     if (donorSearch) {
       donorSearch.addEventListener("input", () => {
+        renderDonors(state.donorRows || []);
+      });
+    }
+    for (const [id, status] of [["villageDonorActive", ""], ["villageDonorRecycle", "Cancelled"]]) {
+      el(id)?.addEventListener("click", () => {
+        el("villageFilterStatus").value = status;
         renderDonors(state.donorRows || []);
       });
     }

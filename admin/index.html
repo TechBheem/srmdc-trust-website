@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261208-phase24e1"
+    href="../assets/css/village-admin.css?v=20261208-phase24f"
   >
 </head>
 
@@ -1609,13 +1609,18 @@
             </label>
           </div>
 
+          <div class="village-donor-recycle-tabs">
+            <button type="button" id="villageDonorActive" aria-pressed="true">Active</button>
+            <button type="button" id="villageDonorRecycle" aria-pressed="false">Recycle Bin</button>
+            <small>Only unpaid records can be deleted or restored.</small>
+          </div>
           <!-- PHASE 23A: Village donation report filters -->
           <details class="village-donor-filters">
             <summary>Filters / నివేదిక వడపోత</summary>
             <div class="village-donor-filter-grid">
               <label>Status / స్థితి
                 <select id="villageFilterStatus">
-                  <option value="">All statuses</option>
+                  <option value="">All active statuses</option>
                   <option value="Pending">Pending</option>
                   <option value="Part Payment">Partially Received</option>
                   <option value="Received">Fully Received</option>
@@ -2584,7 +2589,7 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261208-phase24e2a"
+    src="../assets/js/village-admin.js?v=20261208-phase24f"
   ></script>
   <script src="../assets/js/village-non-monetary.js?v=20261208-phase24e2"></script>
   <script src="../assets/js/village-activities-admin.js?v=20261207-phase24c"></script>

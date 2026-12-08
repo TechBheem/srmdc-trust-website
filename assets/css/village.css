@@ -3004,14 +3004,14 @@ body:not(.temple-table-freeze-enabled)
 }
 
 /* Phase 24E.3 — public contribution recognition */
-#publicNonMonetary[hidden]{display:none!important}
-#publicNonMonetary{margin:12px 0;color:#204b3b}
-#publicNonMonetary .vn-public-group{background:#fffdf5;border:1px solid #decda4;border-radius:14px;margin:0 0 14px;overflow:hidden}
-#publicNonMonetary h3{margin:0;padding:12px 16px;background:#f8efd5;color:#24543d;font-size:18px}
-#publicNonMonetary .vn-public-scroll{overflow-x:auto}
-#publicNonMonetary table{width:100%;min-width:560px;border-collapse:collapse}
-#publicNonMonetary th,#publicNonMonetary td{padding:10px;border-bottom:1px solid #e5dac0;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
-#publicNonMonetary th{background:#f4eedc;text-align:left;color:#24543d}
-#publicNonMonetary td:nth-child(2){width:39%}
-#publicNonMonetary td:last-child{color:#205b40;font-weight:600}
-@media(max-width:600px){#publicNonMonetary h3{font-size:16px}#publicNonMonetary th,#publicNonMonetary td{padding:8px;font-size:13px}}
+:is(#publicNonMonetary,#publicOtherDonations)[hidden]{display:none!important}
+:is(#publicNonMonetary,#publicOtherDonations){margin:12px 0;color:#204b3b}
+:is(#publicNonMonetary,#publicOtherDonations) .vn-public-group{background:#fffdf5;border:1px solid #decda4;border-radius:14px;margin:0 0 14px;overflow:hidden}
+:is(#publicNonMonetary,#publicOtherDonations) h3{margin:0;padding:12px 16px;background:#f8efd5;color:#24543d;font-size:18px}
+:is(#publicNonMonetary,#publicOtherDonations) .vn-public-scroll{overflow-x:auto}
+:is(#publicNonMonetary,#publicOtherDonations) table{width:100%;min-width:560px;border-collapse:collapse}
+:is(#publicNonMonetary,#publicOtherDonations) th,:is(#publicNonMonetary,#publicOtherDonations) td{padding:10px;border-bottom:1px solid #e5dac0;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+:is(#publicNonMonetary,#publicOtherDonations) th{background:#f4eedc;text-align:left;color:#24543d}
+:is(#publicNonMonetary,#publicOtherDonations) td:nth-child(2){width:39%}
+:is(#publicNonMonetary,#publicOtherDonations) td:last-child{color:#205b40;font-weight:600}
+@media(max-width:600px){:is(#publicNonMonetary,#publicOtherDonations) h3{font-size:16px}:is(#publicNonMonetary,#publicOtherDonations) th,:is(#publicNonMonetary,#publicOtherDonations) td{padding:8px;font-size:13px}}

@@ -36,16 +36,19 @@
     title:group.querySelector("h3").textContent,
     rows:Array.from(group.querySelectorAll("tbody tr"),r=>Array.from(r.cells,c=>c.textContent.trim()))
   }));
+  const land=contributions.filter(g=>g.title==="భూమి విరాళాలు");
+  const other=contributions.filter(g=>g.title!=="భూమి విరాళాలు");
   const pages=[];
   const contributionCount=contributions.reduce((sum,g)=>sum+g.rows.length,0);
   const contributionChars=contributions.reduce((sum,g)=>sum+g.rows.reduce((n,r)=>n+r.join(" ").length,0),0);
   // Keep small current registers together; large registers retain numbered pages.
   if(rows.length<=26 && contributionCount<=3 && contributionChars<=900){
-    pages.push({sections:[...contributions,{rows}]});
+    pages.push({sections:[...land,{rows,lastCash:true},...other]});
   }else{
-    for(const group of contributions)for(let i=0;i<group.rows.length;i+=6)
-      pages.push({sections:[{title:group.title,rows:group.rows.slice(i,i+6)}]});
-    for(let i=0;i<rows.length;i+=26)pages.push({sections:[{rows:rows.slice(i,i+26)}]});
+    const appendGroups=groups=>{for(const group of groups)for(let i=0;i<group.rows.length;i+=6)pages.push({sections:[{title:group.title,rows:group.rows.slice(i,i+6)}]});};
+    appendGroups(land);
+    for(let i=0;i<rows.length;i+=26)pages.push({sections:[{rows:rows.slice(i,i+26),lastCash:i+26>=rows.length}]});
+    appendGroups(other);
   }
   function makePage(sections,index,count,logo) {
     const page = document.createElement("div");
@@ -70,7 +73,7 @@
     line(meta+" | నమోదులు: "+rows.length,11);
     line("మొత్తం హామీ: "+totals[0]+"   అందినవి: "+totals[1],13);
     line("అందవలసిన మొత్తం: "+totals[2],16,"#8d2419");
-    for(const {title,rows:chunk} of sections){
+    for(const {title,rows:chunk,lastCash} of sections){
     if(title)line(title,16);
     else if(contributions.length)line("నగదు విరాళాలు",16);
     const table=document.createElement("table");
@@ -88,7 +91,7 @@
     (title?["దాత పేరు","విరాళం వివరాలు","హామీ","అందినవి","స్థితి"]:headings).forEach((h,i)=>cell(header,h,i,true));
     const body=table.createTBody();
     chunk.forEach(r=>{const tr=body.insertRow();(title?[0,1,2,3,4]:columns).forEach((c,i)=>cell(tr,r[c],i));});
-    if(!title&&index===count-1){
+    if(!title&&lastCash){
       const tr=body.insertRow();
       ["","మొత్తం",...totals,""].forEach((v,i)=>cell(tr,v,i,true));
     }
