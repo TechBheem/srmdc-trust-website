@@ -13,18 +13,18 @@
 
   const xml = v => String(v??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
   // Minimal standards-based, uncompressed ZIP writer for native Excel workbooks.
-  function zip(files) {
+  function zip(files,mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
     const enc=new TextEncoder(), parts=[], central=[]; let offset=0, size=0;
     const bytes=n=>new Uint8Array(n), view=b=>new DataView(b.buffer);
     const crc=b=>{let n=0xffffffff;for(const x of b){n^=x;for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);}return (n^0xffffffff)>>>0;};
     for(const [path,value] of Object.entries(files)){
-      const name=enc.encode(path), data=enc.encode(value), c=crc(data), h=bytes(30), d=view(h);
+      const name=enc.encode(path), data=value instanceof Uint8Array?value:enc.encode(value), c=crc(data), h=bytes(30), d=view(h);
       d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint16(12,33,true);d.setUint32(14,c,true);d.setUint32(18,data.length,true);d.setUint32(22,data.length,true);d.setUint16(26,name.length,true);
       const k=bytes(46), v=view(k);v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(14,33,true);v.setUint32(16,c,true);v.setUint32(20,data.length,true);v.setUint32(24,data.length,true);v.setUint16(28,name.length,true);v.setUint32(42,offset,true);
       parts.push(h,name,data);central.push(k,name);offset+=h.length+name.length+data.length;size+=k.length+name.length;
     }
     const end=bytes(22),d=view(end),count=Object.keys(files).length;d.setUint32(0,0x06054b50,true);d.setUint16(8,count,true);d.setUint16(10,count,true);d.setUint32(12,size,true);d.setUint32(16,offset,true);
-    return new Blob([...parts,...central,end],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    return new Blob([...parts,...central,end],{type:mime});
   }
   function workbook(matrix,cols=[],headerIndex=3) {
     const ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main", rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -84,29 +84,37 @@
     }
   }
   function previewReport(node,data){node.replaceChildren();appendSections(node,reportSections(data),data.lang);}
-  function fitPages(data,width,maxHeight,planned){
+  function packPages(sections,fits){
+    const result=[];let page=[];
+    for(const section of sections){
+      let offset=0;
+      while(offset<section.rows.length){
+        const piece=n=>({...section,rows:section.rows.slice(offset,offset+n),grandRows:section.rows,totals:section.totals&&offset+n===section.rows.length});
+        let low=1,high=section.rows.length-offset,best=0;
+        while(low<=high){const n=Math.floor((low+high)/2);if(fits([...page,piece(n)])){best=n;low=n+1;}else high=n-1;}
+        if(!best&&page.length){result.push(page);page=[];continue;}
+        if(!best)best=1;
+        page.push(piece(best));offset+=best;
+        if(offset<section.rows.length){result.push(page);page=[];}
+      }
+    }
+    if(page.length)result.push(page);return result;
+  }
+  function fitPages(data,width,maxHeight){
     const host=el("div");host.style.cssText="position:absolute;left:-100000px;top:0;visibility:hidden;width:"+width+"px;padding:18px;box-sizing:border-box;font:14px/1.35 'Nirmala UI','Noto Sans Telugu','Segoe UI',sans-serif";
     document.body.append(host);
-    const result=[];
-    function split(sections){
-      host.replaceChildren();appendSections(host,sections,data.lang);
-      if(host.getBoundingClientRect().height<=maxHeight||sections.reduce((n,s)=>n+s.rows.length,0)<=1){result.push(sections);return;}
-      let count=sections.reduce((n,s)=>n+s.rows.length,0),remaining=Math.ceil(count/2),left=[],right=[];
-      for(const s of sections){const k=Math.min(remaining,s.rows.length);if(k)left.push({...s,rows:s.rows.slice(0,k),totals:s.totals&&k===s.rows.length});if(k<s.rows.length)right.push({...s,rows:s.rows.slice(k)});remaining-=k;}
-      split(left);split(right);
-    }
-    try{planned.forEach(split);}finally{host.remove();}
-    return result;
+    try{return packPages(reportSections(data),sections=>{host.replaceChildren();appendSections(host,sections,data.lang);return host.getBoundingClientRect().height<=maxHeight;});}
+    finally{host.remove();}
   }
   async function renderFiles(data,kind){
     await loadPDF();await document.fonts?.ready;
-    const landscape=data.layout==="landscape", width=landscape?1020:720, chunks=fitPages(data,width,landscape?430:790,reportPages(data));
+    const landscape=data.layout==="landscape", width=landscape?1020:720, chunks=fitPages(data,width,landscape?545:865);
     const files=[];let pdf;
     for(let i=0;i<chunks.length;i++){
       const page=el("div");page.style.cssText="box-sizing:border-box;width:"+width+"px;padding:18px;background:white;color:#173d30;font:14px/1.35 'Nirmala UI','Noto Sans Telugu','Segoe UI',sans-serif;";
       const header=el("div");header.style.cssText="text-align:center;border-bottom:1px solid #bca36b;padding-bottom:10px;margin-bottom:10px";
       const logo=el("img");logo.src="../assets/images/village/sita_rama_family.png";logo.style.cssText="float:right;width:64px;height:64px;object-fit:contain";try{await logo.decode();header.append(logo);}catch{}
-      header.append(el("div","॥ శ్రీ రామ జయం ॥"),el("h2","శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్"),el("h3",data.title),el("div",data.village+" · "+data.date+" · "+data.rows.length+(data.lang==="te"?" నమోదులు":" records")));page.append(header);
+      header.append(el("div","॥ శ్రీ రామ జయం ॥"),el("h2","శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్"),el("h3",data.title),el("div",data.village+" · "+data.date+" · "+data.rows.length+(data.lang==="te"?" నమోదులు":" records")));header.querySelectorAll("h2,h3").forEach(h=>h.style.margin="4px 0");page.append(header);
       appendSections(page,chunks[i],data.lang);
 
       page.append(el("p",(data.lang==="te"?"పేజీ ":"Page ")+(i+1)+" / "+chunks.length+" · మన గ్రామం • మన సమాచారం • మన బాధ్యత"));
@@ -155,15 +163,29 @@
     const button=(label,fn)=>{const b=el("button",label);b.type="button";b.disabled=true;b.addEventListener("click",fn);buttons.append(b);};
     button("Preview",()=>{shown=!shown;preview.hidden=!shown;if(shown&&snapshot)previewReport(preview,snapshot);});
     button("Excel (.xlsx)",()=>{if(!valid())return;const d=snapshot;download(workbook([[d.title],[d.village,d.date],[d.rows.length+(d.lang==="te"?" నమోదులు":" matching records")],d.cols.map(c=>c.label),...d.rows.map(r=>d.cols.map(c=>c.type==="date"?date(r[c.key]):r[c.key]??"")),total(d.rows,d.cols).map((v,i)=>i===0?translate(v,d.lang):v)],d.cols),d.name+".xlsx");});
+    function pickPNG(files,d){
+      status.replaceChildren();status.append(el("p",files.length+" PNG page(s) ready. Select pages for download or WhatsApp."));
+      const checks=files.map((f,i)=>{const label=el("label");label.style.cssText="display:inline-flex;align-items:center;gap:5px;margin:5px 14px 5px 0";const c=el("input");c.type="checkbox";c.checked=true;label.append(c,document.createTextNode("Page "+(i+1)));status.append(label);return c;});
+      const selected=()=>files.filter((_,i)=>checks[i].checked);
+      const actions=el("div");actions.className="vr-buttons";status.append(actions);
+      const add=(title,fn)=>{const b=el("button",title);b.type="button";b.onclick=fn;actions.append(b);};
+      add("Select all",()=>checks.forEach(c=>c.checked=true));add("Clear selection",()=>checks.forEach(c=>c.checked=false));
+      const message=el("p");status.append(message);
+      async function saveSelected(list){if(!list.length){message.textContent="Select at least one page.";return;}if(list.length===1){download(list[0].blob,list[0].name);return;}const pairs=await Promise.all(list.map(async f=>[f.name,new Uint8Array(await f.blob.arrayBuffer())]));if(snapshot!==d||!valid())return;download(zip(Object.fromEntries(pairs),"application/zip"),d.name+"-selected-pages.zip");}
+      add("Download selected",async()=>{try{if(snapshot===d&&valid())await saveSelected(selected());}catch(e){message.textContent="Download failed. Try individual pages.";console.error(e);}});
+      add("Share selected / WhatsApp",async()=>{if(snapshot!==d||!valid())return;const list=selected();if(!list.length){message.textContent="Select at least one page.";return;}const payload={files:list.map(f=>new File([f.blob],f.name,{type:"image/png"})),title:d.title};try{if(navigator.share&&navigator.canShare?.(payload)){await navigator.share(payload);return;}}catch(e){if(e.name==="AbortError")return;}try{await saveSelected(list);message.textContent="File download prepared; extract the ZIP if needed and attach selected PNGs in WhatsApp.";}catch(e){message.textContent="Sharing unavailable. Download individual pages.";console.error(e);}});
+      files.forEach((f,i)=>{const a=el("a","Page "+(i+1));a.href=URL.createObjectURL(f.blob);a.download=f.name;a.style.margin="0 8px";status.append(a);setTimeout(()=>URL.revokeObjectURL(a.href),600000);});
+    }
     async function action(kind,share){
       if(!valid()||busy)return;const d=snapshot;
+      if(kind==="png"&&cache?.kind==="png"){pickPNG(cache.files,d);return;}
       if(share&&cache?.kind===kind){const files=cache.files.map(f=>new File([f.blob],f.name,{type:f.blob.type}));try{if(navigator.share&&navigator.canShare?.({files})){await navigator.share({files,title:d.title});return;}}catch(e){if(e.name==="AbortError")return;}offerDownloads(cache.files,status);status.append(document.createTextNode(" Attach the downloaded files manually in WhatsApp."));return;}
       busy=true;buttons.querySelectorAll("button").forEach(b=>b.disabled=true);status.textContent="Preparing report…";
-      try{const files=await renderFiles(d,kind);if(snapshot!==d||!valid())return;if(share){cache={kind,files};status.textContent="Ready. Tap Share again to select WhatsApp, or download if sharing is unavailable.";}else{offerDownloads(files,status);}}
+      try{const files=await renderFiles(d,kind);if(snapshot!==d||!valid())return;if(kind==="png"){cache={kind,files};pickPNG(files,d);}else if(share){cache={kind,files};status.textContent="Ready. Tap Share again to select WhatsApp, or download if sharing is unavailable.";}else{offerDownloads(files,status);}}
       catch(e){status.textContent="Export failed. Please try again.";console.error(e);}finally{busy=false;buttons.querySelectorAll("button").forEach(b=>b.disabled=!snapshot?.rows.length);}
     }
     button("PDF",()=>action("pdf",false));button("PNG",()=>action("png",false));button("Share PDF / WhatsApp",()=>action("pdf",true));button("Share PNG / WhatsApp",()=>action("png",true));
     return {filter,update};
   }
-  window.SRMDCReportEngine={mount,workbook,reportPages};
+  window.SRMDCReportEngine={mount,workbook,reportPages,packPages,zip};
 })();
