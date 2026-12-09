@@ -1014,33 +1014,27 @@
     }
 
     state.donorReportVillage = null;
+    window.SRMDCDonorReports?.refresh();
     setDonorStatus("Loading donor commitments...");
 
+    async function allRows(query) {
+      const all=[];
+      for(let offset=0;;offset+=500){
+        const {data,error}=await query().order("id",{ascending:true}).range(offset,offset+499);
+        if(error)return {error};
+        all.push(...(data||[]));
+        if(!data||data.length<500)return {data:all};
+      }
+    }
     const results = await Promise.all([
-      client
-        .from("village_commitments")
-        .select(
-          "id,village_id,activity_id,donor_name,residence,commitment_date,committed_amount,expected_payment_date,notes,is_cancelled"
-        )
-        .eq("village_id", village.id)
-        .order("commitment_date", {
-          ascending: true,
-          nullsFirst: false
-        })
-        .order("created_at", {
-          ascending: true
-        }),
-
-      client
-        .from("village_commitment_payments")
-        .select(
-          "id,village_id,commitment_id,payment_date,amount,payment_mode,reference_number,receipt_number,notes"
-        )
-        .eq("village_id", village.id)
-        .order("payment_date", {
-          ascending: true
-        })
+      allRows(()=>client.from("village_commitments")
+        .select("id,village_id,activity_id,donor_name,residence,commitment_date,committed_amount,expected_payment_date,notes,is_cancelled")
+        .eq("village_id",village.id).order("commitment_date",{ascending:true,nullsFirst:false}).order("created_at",{ascending:true})),
+      allRows(()=>client.from("village_commitment_payments")
+        .select("id,village_id,commitment_id,payment_date,amount,payment_mode,reference_number,receipt_number,notes")
+        .eq("village_id",village.id).order("payment_date",{ascending:true}))
     ]);
+    if(state.currentVillage?.id!==village.id)return;
 
     const commitmentResult = results[0];
     const paymentResult = results[1];
@@ -1129,7 +1123,9 @@
 
     if (state.currentVillage?.id !== village.id) return;
     state.donorRows = rows;
+    state.donorPayments = paymentResult.data || [];
     state.donorReportVillage = village.id;
+    window.SRMDCDonorReports?.refresh();
 
     const activeRows = rows.filter(
       (row) => !row.is_cancelled
@@ -7776,6 +7772,7 @@ const taxDonationType =
         await loadVillages();
       },
       getCurrentVillage: () => state.currentVillage,
+      donorReportSource: () => state.currentVillage && state.donorReportVillage === state.currentVillage.id ? {rows:state.donorRows,payments:state.donorPayments||[]} : null,
       refreshOverview: loadOverview,
       openExpenseActivity: (id) => {
         openTab("expenses", id);

@@ -29,6 +29,7 @@
   }
   function render(){
     controls();
+    window.SRMDCDonorReports?.refresh();
     const live=rows.filter(r=>!r.deleted_at);
     for(const [id,value] of [["vnCount",live.length],["vnLandCount",live.filter(r=>r.category==="land").length],["vnReceivedCount",live.filter(r=>Number(r.received_quantity)===Number(r.quantity)).length]])el(id).textContent=ready?value:"—";
     const body=el("vnRows");body.replaceChildren();
