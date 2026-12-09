@@ -8,7 +8,7 @@
   const te={Activity:"కార్యక్రమం",Category:"వర్గం","Start date":"ప్రారంభ తేదీ","End date":"ముగింపు తేదీ","Expense date":"ఖర్చు తేదీ","Progress (%)":"పురోగతి (%)","Budget (₹)":"బడ్జెట్ (₹)","Expenses (₹)":"ఖర్చులు (₹)","Expense (₹)":"ఖర్చు (₹)","Paid (₹)":"చెల్లించినది (₹)","Due (₹)":"బాకీ (₹)",Status:"స్థితి",Visibility:"ప్రచురణ",Purpose:"వివరం",Vendor:"విక్రేత",TOTAL:"మొత్తం",Planned:"ప్రణాళిక","In progress":"కొనసాగుతోంది",Completed:"పూర్తయింది","On hold":"నిలిపివేయబడింది",Cancelled:"రద్దు",Draft:"ముసాయిదా",Published:"ప్రచురితం",Pending:"చెల్లించాలి","Partially paid":"పాక్షిక చెల్లింపు",Paid:"చెల్లించబడింది",Construction:"నిర్మాణం",Festival:"ఉత్సవం",Other:"ఇతర",Materials:"సామగ్రి",Labour:"కూలీలు",Transport:"రవాణా",Pooja:"పూజ",Food:"ఆహారం",Electrical:"విద్యుత్",Water:"నీరు","Village development":"గ్రామ అభివృద్ధి",Charity:"దాతృత్వం",Education:"విద్య",Health:"ఆరోగ్యం","Activity Management Report":"కార్యక్రమ నిర్వహణ నివేదిక","Expense Register Report":"ఖర్చుల నమోదు నివేదిక"};
   Object.assign(te,{"Donor":"దాత పేరు","Residence":"నివాసం","Pledged date":"హామీ తేదీ","Received date":"అందిన తేదీ","Pledged cash (₹)":"హామీ మొత్తం (₹)","Received cash (₹)":"అందిన మొత్తం (₹)","Outstanding (₹)":"అందవలసిన మొత్తం (₹)","Pledged quantity":"హామీ పరిమాణం","Received quantity":"అందిన పరిమాణం","Donation details":"విరాళం వివరాలు","Donation Register Report":"విరాళాల నమోదు నివేదిక","Donation Payment History":"విరాళాల చెల్లింపు చరిత్ర","Payment date":"చెల్లింపు తేదీ","Payment (₹)":"చెల్లింపు (₹)","Cash":"నగదు","Land":"భూమి","Gold & silver":"బంగారం, వెండి","Idols":"విగ్రహాలు","Equipment":"పరికరాలు","Services":"సేవలు","Received":"పూర్తిగా అందినవి","Part Payment":"పాక్షికంగా అందినవి"});
   const translate=(v,lang)=>lang==="te"&&Object.hasOwn(te,v)?te[v]:v;
-  const weight=c=>({name:3,activity:2.6,purpose:2.5,vendor:1.5,category:1.2,visibility:.9,progress:.8,status:1.1}[c.key]||1.3);
+  const weight=c=>c.width||({name:3,activity:2.6,purpose:2.5,vendor:1.5,category:1.2,visibility:.9,progress:.8,status:1.1}[c.key]||1.3);
   const localRows=(rows,cols,lang)=>rows.map(r=>Object.fromEntries(cols.map(c=>[c.key,["category","status","visibility"].includes(c.key)?translate(r[c.key],lang):r[c.key]])));
 
   const xml = v => String(v??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
@@ -41,7 +41,7 @@
       "xl/worksheets/sheet1.xml":'<worksheet xmlns="'+ns+'">'+widths+'<sheetData>'+rows+'</sheetData></worksheet>'
     });
   }
-  const display=(v,c)=>v===null||v===undefined||v===""?"—":c.type==="money"?money(v):c.type==="date"?date(v):c.type==="percent"?v+"%":String(v);
+  const display=(v,c)=>v===null||v===undefined||v===""?"—":c.type==="money"?(c.compact?new Intl.NumberFormat("en-IN",{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2}).format(v):money(v)):c.type==="date"?date(v):c.type==="percent"?v+"%":String(v);
   const total=(rows,cols)=>cols.map((c,i)=>c.sum?rows.reduce((s,r)=>s+Math.round((Number(r[c.key])||0)*100),0)/100:i===0?"TOTAL":"");
   function download(blob,name){const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
   let library;
@@ -49,21 +49,46 @@
   function table(rows,cols,withTotals=true,grandRows=rows,lang="en"){
     const t=el("table");t.style.cssText="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#173d30";
     const cg=el("colgroup"),sumWeight=cols.reduce((n,c)=>n+weight(c),0);cols.forEach(c=>{const col=el("col");col.style.width=(100*weight(c)/sumWeight)+"%";cg.append(col);});t.append(cg);
-    const add=(parent,values,heading)=>{const tr=parent.insertRow();values.forEach((v,i)=>{const c=el(heading?"th":"td",v);c.style.cssText="border:1px solid #d8d0b7;padding:6px;overflow-wrap:anywhere;vertical-align:top;"+(heading?"background:#f3ecd8;font-weight:bold;":"");if(!heading&&["money","percent"].includes(cols[i].type))c.style.textAlign="right";tr.append(c);});};
+    const add=(parent,values,heading)=>{const tr=parent.insertRow();values.forEach((v,i)=>{const c=el(heading?"th":"td",v);c.style.cssText="border:1px solid #d8d0b7;padding:4px;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;line-height:1.35;"+(heading?"background:#f3ecd8;font-weight:bold;":"");if((!heading||parent.tagName==="TFOOT")&&["money","percent"].includes(cols[i].type)){c.style.textAlign="right";c.style.fontVariantNumeric="tabular-nums";}if(heading)c.style.fontSize="11px";tr.append(c);});};
     add(t.createTHead(),cols.map(c=>c.label),true);const b=t.createTBody();rows.forEach(r=>add(b,cols.map(c=>display(r[c.key],c)),false));
     if(withTotals&&cols.some(c=>c.sum))add(t.createTFoot(),total(grandRows,cols).map((v,i)=>v===""?"":i===0?translate(v,lang):display(v,cols[i])),true);return t;
   }
+  function reportSections(data){
+    if(!data.sections)return [{title:"",rows:data.rows,cols:data.cols,totals:true}];
+    return data.sections.map(section=>({title:section.title[data.lang]||section.title.en,rows:data.rows.filter(r=>section.match(r._group)),cols:section.keys.map(k=>data.cols.find(c=>c.key===k)).filter(Boolean),totals:section.totals})).filter(s=>s.rows.length);
+  }
+  function reportPages(data){
+    const sections=reportSections(data),limit=data.layout==="landscape"?14:20,pages=[];
+    if(!data.sections){for(let i=0;i<data.rows.length;i+=data.layout==="landscape"?9:14)pages.push([{...sections[0],rows:data.rows.slice(i,i+(data.layout==="landscape"?9:14)),grandRows:data.rows,totals:i+(data.layout==="landscape"?9:14)>=data.rows.length}]);return pages;}
+    let page=[],used=0;
+    for(const s of sections){
+      for(let i=0;i<s.rows.length;){
+        const capacity=limit-used-2;
+        if(capacity<1){pages.push(page);page=[];used=0;continue;}
+        const chunk=s.rows.slice(i,i+capacity);i+=chunk.length;
+        page.push({...s,rows:chunk,grandRows:s.rows,totals:s.totals&&i===s.rows.length});used+=chunk.length+2;
+        if(i<s.rows.length){pages.push(page);page=[];used=0;}
+      }
+    }
+    if(page.length)pages.push(page);return pages;
+  }
+  function appendSections(node,sections,lang){
+    for(const section of sections){
+      if(section.title){const h=el("h4",section.title);h.style.cssText="margin:8px 0 4px;padding:5px;background:#f3ecd8;color:#205840;font-size:14px";node.append(h);}
+      node.append(table(section.rows,section.cols,section.totals,section.grandRows||section.rows,lang));
+    }
+  }
+  function previewReport(node,data){node.replaceChildren();appendSections(node,reportSections(data),data.lang);}
   async function renderFiles(data,kind){
     await loadPDF();await document.fonts?.ready;
-    const landscape=data.layout==="landscape", width=landscape?1020:720, limit=landscape?9:14, chunks=[];
-    for(let i=0;i<data.rows.length;i+=limit)chunks.push(data.rows.slice(i,i+limit));
-    const files=[];let pdf;
+    const landscape=data.layout==="landscape", width=landscape?1020:720, chunks=reportPages(data);
+    const files=[];let pdf;const imageCanvases=[];
     for(let i=0;i<chunks.length;i++){
       const page=el("div");page.style.cssText="box-sizing:border-box;width:"+width+"px;padding:18px;background:white;color:#173d30;font:14px " + '"Noto Sans Telugu",Arial,sans-serif' + "";
       const header=el("div");header.style.cssText="text-align:center;border-bottom:1px solid #bca36b;padding-bottom:10px;margin-bottom:10px";
       const logo=el("img");logo.src="../assets/images/village/sita_rama_family.png";logo.style.cssText="float:right;width:64px;height:64px;object-fit:contain";try{await logo.decode();header.append(logo);}catch{}
       header.append(el("div","॥ శ్రీ రామ జయం ॥"),el("h2","శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్"),el("h3",data.title),el("div",data.village+" · "+data.date+" · "+data.rows.length+(data.lang==="te"?" నమోదులు":" records")));page.append(header);
-      page.append(table(chunks[i],data.cols,i===chunks.length-1,data.rows,data.lang));
+      appendSections(page,chunks[i],data.lang);
 
       page.append(el("p",(data.lang==="te"?"పేజీ ":"Page ")+(i+1)+" / "+chunks.length+" · మన గ్రామం • మన సమాచారం • మన బాధ్యత"));
       const worker=window.html2pdf().set({margin:8,jsPDF:{unit:"mm",format:"a4",orientation:data.layout},html2canvas:{scale:2,backgroundColor:"#fff",scrollX:0,scrollY:0}}).from(page).toContainer();
@@ -72,9 +97,13 @@
       Object.assign(container.parentElement.style,{left:"0px",top:"0px",margin:"0",transform:"none"});
       try{
         const canvas=await worker.toCanvas().get("canvas");if(canvas.width<width*2-3||!canvas.height)throw Error("Incomplete capture");
-        if(kind==="png"){const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG failed")),"image/png"));files.push({blob,name:data.name+"-"+(i+1)+".png"});}
+        if(kind==="png"){if(data.sections&&chunks.length<=4)imageCanvases.push(canvas);const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG failed")),"image/png"));files.push({blob,name:data.name+"-"+(i+1)+".png"});}
         else {if(!pdf){pdf=await worker.toPdf().get("pdf");while(pdf.internal.getNumberOfPages())pdf.deletePage(1);}pdf.addPage("a4",data.layout);const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight(),ratio=Math.min((w-16)/canvas.width,(h-16)/canvas.height);pdf.addImage(canvas.toDataURL("image/jpeg",.96),"JPEG",(w-canvas.width*ratio)/2,8,canvas.width*ratio,canvas.height*ratio);}
       }finally{if(container.parentElement?.classList.contains("html2pdf__overlay"))container.parentElement.remove();}
+    }
+    if(kind==="png"&&data.sections&&imageCanvases.length>1){
+      const height=imageCanvases.reduce((n,c)=>n+c.height,0),w=Math.max(...imageCanvases.map(c=>c.width));
+      if(height<=12000&&height*w<=25000000){const joined=el("canvas");joined.width=w;joined.height=height;const ctx=joined.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,height);let y=0;for(const c of imageCanvases){ctx.drawImage(c,0,y);y+=c.height;}const blob=await new Promise(resolve=>joined.toBlob(resolve,"image/png"));if(blob)return [{blob,name:data.name+".png"}];}
     }
     return kind==="png"?files:[{blob:pdf.output("blob"),name:data.name+".pdf"}];
   }
@@ -97,10 +126,10 @@
     const currentId=()=>window.SRMDCVillageAdmin?.getCurrentVillage()?.id;
     const valid=()=>snapshot&&!!snapshot.villageId&&snapshot.villageId===currentId()&&!node.closest("[data-village-panel]")?.classList.contains("hidden")&&!document.getElementById("villageAdminView")?.classList.contains("hidden");
     function update(records,ready,trash,village){
-      snapshot=ready&&!trash?{rows:localRows(records,config.cols,language.value),lang:language.value,villageId:currentId(),cols:config.cols.map(c=>({...c,label:translate(c.label,language.value)})),title:translate(config.title,language.value),village,date:timestamp(),layout:layout.value,name:"SRMDC-"+config.id+"-"+today().replace(/\//g,"-")}:null;
+      snapshot=ready&&!trash?{rows:localRows(records,config.cols,language.value).map((r,i)=>({...r,_group:config.groupOrder?.(records[i])})),sections:config.sections,lang:language.value,villageId:currentId(),cols:config.cols.map(c=>({...c,label:translate(c.label,language.value)})),title:translate(config.title,language.value),village,date:timestamp(),layout:layout.value,name:"SRMDC-"+config.id+"-"+today().replace(/\//g,"-")+"-"+new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date()).replace(/:/g,"")+"-"+language.value+"-"+layout.value}:null;
       cache=null;status.textContent=trash?"Restore records before exporting.":!ready?"Records not loaded.":records.length+" matching records.";
       buttons.querySelectorAll("button").forEach(b=>b.disabled=busy||!snapshot?.rows.length);
-      preview.replaceChildren();preview.hidden=!shown||!snapshot?.rows.length;if(!preview.hidden)preview.append(table(snapshot.rows,snapshot.cols,true,snapshot.rows,snapshot.lang));
+      preview.replaceChildren();preview.hidden=!shown||!snapshot?.rows.length;if(!preview.hidden)previewReport(preview,snapshot);
     }
     function filter(records,project){
       const a=records.filter(r=>(!category?.value||(config.categoryMatch?config.categoryMatch(project(r),category.value):project(r)[config.categoryKey||"category"]===config.categories[category.value]))&&(!from?.value||project(r).start&&project(r).start>=from.value)&&(!to?.value||project(r).start&&project(r).start<=to.value));
@@ -109,7 +138,7 @@
     }
     for(const input of [category,from,to,sort,direction,layout,language,...extras.map(x=>x.input)].filter(Boolean))input.addEventListener("change",()=>{if(from?.value&&to?.value&&from.value>to.value){from.setCustomValidity("From date must not be after To date");from.reportValidity();}else from?.setCustomValidity("");rerender();});
     const button=(label,fn)=>{const b=el("button",label);b.type="button";b.disabled=true;b.addEventListener("click",fn);buttons.append(b);};
-    button("Preview",()=>{shown=!shown;preview.hidden=!shown;if(shown&&snapshot)preview.replaceChildren(table(snapshot.rows,snapshot.cols,true,snapshot.rows,snapshot.lang));});
+    button("Preview",()=>{shown=!shown;preview.hidden=!shown;if(shown&&snapshot)previewReport(preview,snapshot);});
     button("Excel (.xlsx)",()=>{if(!valid())return;const d=snapshot;download(workbook([[d.title],[d.village,d.date],[d.rows.length+(d.lang==="te"?" నమోదులు":" matching records")],d.cols.map(c=>c.label),...d.rows.map(r=>d.cols.map(c=>c.type==="date"?date(r[c.key]):r[c.key]??"")),total(d.rows,d.cols).map((v,i)=>i===0?translate(v,d.lang):v)],d.cols),d.name+".xlsx");});
     async function action(kind,share){
       if(!valid()||busy)return;const d=snapshot;
@@ -121,5 +150,5 @@
     button("PDF",()=>action("pdf",false));button("PNG",()=>action("png",false));button("Share PDF / WhatsApp",()=>action("pdf",true));button("Share PNG / WhatsApp",()=>action("png",true));
     return {filter,update};
   }
-  window.SRMDCReportEngine={mount,workbook};
+  window.SRMDCReportEngine={mount,workbook,reportPages};
 })();
