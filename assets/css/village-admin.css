@@ -2151,3 +2151,26 @@
 .village-donor-row-actions .village-donor-recycle-action.remove {color:#9b302b;border-color:#d6a5a0}
 .village-donor-row-actions .village-donor-recycle-action.restore {color:#1b5946;border-color:#81ab98}
 .village-donor-row-actions .village-donor-recycle-action:disabled {opacity:.5;cursor:not-allowed}
+
+/* Phase 25A reusable activity planning */
+.va-planning-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:14px 0 20px}
+.va-planning-summary>div{background:#f5f0df;border:1px solid #e2d9bf;border-radius:12px;padding:14px;display:grid;gap:7px}
+.va-planning-summary small{color:#52665e;font-weight:600}
+.va-planning-summary strong{color:#205940;font-size:1.25rem;overflow-wrap:anywhere}
+[data-village-panel="activities"] .village-donor-table{min-width:900px}
+
+.ve-category-breakdown{margin-top:16px;border:1px solid #e2d9bf;border-radius:10px;padding:12px;background:#fffdf8}
+.ve-category-breakdown summary{cursor:pointer;color:#205940;font-weight:700}
+.ve-category-breakdown table{margin-top:12px}
+
+/* Phase 26 free admin notifications */
+.va-notifications{margin:16px 0;background:#fffdf8;border:1px solid #dfd8c5;border-radius:12px;padding:12px 16px;color:#205940}
+.va-notification-bar,.va-notification-settings{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.va-notifications button{border:1px solid #95b2a2;background:#fff;color:#205940;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
+#vaNoticeCount{background:#205940;color:white;border-radius:12px;padding:2px 8px}
+#vaNoticeState,.va-notification-note{font-size:12px;color:#52665e}
+#vaNoticePanel{margin-top:12px}#vaNoticePanel[hidden]{display:none}
+.va-notification-settings label{display:flex;align-items:center;gap:6px}
+#vaNoticeList{list-style:none;padding:0;max-height:420px;overflow:auto}
+#vaNoticeList li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-top:1px solid #e8e0cf}
+#vaNoticeList li strong{flex:1;min-width:150px}#vaNoticeList small{color:#52665e}

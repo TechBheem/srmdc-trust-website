@@ -22,7 +22,7 @@
     const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const part=k=>today.find(p=>p.type===k).value;
     field("donation_date").value=part("year")+"-"+part("month")+"-"+part("day");
-    if(row)for(const key of ["donor_name","category","description","quantity","received_quantity","unit","donation_date","estimated_value","survey_number","registration_reference","notes"])field(key).value=row[key]??"";
+    if(row)for(const key of ["donor_name","category","description","quantity","received_quantity","unit","donation_date","received_date","estimated_value","survey_number","registration_reference","notes"])field(key).value=row[key]??"";
     field("is_published").checked=!!row?.is_published;
     el("vnTitle").textContent=row?"Edit Donation":"New Donation";
     category();form.hidden=false;field("donor_name").focus();
@@ -74,7 +74,7 @@
     const v=k=>field(k).value.trim();
     const q=Number(v("quantity")),r=Number(v("received_quantity"));
     if(!v("donor_name")||!v("description")||!v("unit")||!v("donation_date")||!Number.isFinite(q)||!Number.isFinite(r)||q<=0||r<0||r>q){msg("Enter valid quantities. Received must not exceed pledged.");return;}
-    write({donor_name:v("donor_name"),category:v("category"),description:v("description"),quantity:q,received_quantity:r,unit:v("unit"),donation_date:v("donation_date"),estimated_value:v("estimated_value")===""?null:Number(v("estimated_value")),survey_number:v("category")==="land"?v("survey_number")||null:null,registration_reference:v("category")==="land"?v("registration_reference")||null:null,notes:v("notes")||null,is_published:field("is_published").checked},editing);
+    write({donor_name:v("donor_name"),category:v("category"),description:v("description"),quantity:q,received_quantity:r,unit:v("unit"),donation_date:v("donation_date"),received_date:r>0?v("received_date")||null:null,estimated_value:v("estimated_value")===""?null:Number(v("estimated_value")),survey_number:v("category")==="land"?v("survey_number")||null:null,registration_reference:v("category")==="land"?v("registration_reference")||null:null,notes:v("notes")||null,is_published:field("is_published").checked},editing);
   };
   function change(row,remove){if(confirm(remove?"Move contribution to Recycle Bin?":"Restore contribution?"))write({deleted_at:remove?new Date().toISOString():null},row);}
   el("vnNew").onclick=()=>open(null);el("vnCancel").onclick=close;field("category").onchange=category;
@@ -82,6 +82,6 @@
   el("vnSearch").oninput=render;el("vnCategory").onchange=render;
   window.SRMDCNonMonetary={load,reportRows(id){
     if(!ready||busy||id!==village||current()!==id)throw Error("Wait for the non-monetary register to finish loading before exporting.");
-    return rows.filter(r=>!r.deleted_at).map(r=>({donor_name:r.donor_name,category:r.category,description:r.description,quantity:r.quantity,received_quantity:r.received_quantity,unit:r.unit}));
+    return rows.filter(r=>!r.deleted_at).map(r=>({donor_name:r.donor_name,category:r.category,description:r.description,quantity:r.quantity,received_quantity:r.received_quantity,unit:r.unit,donation_date:r.donation_date,received_date:r.received_date}));
   }};
 })();

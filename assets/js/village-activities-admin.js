@@ -5,7 +5,11 @@
   if (!form) return;
   const rowsNode = el("vaActivityRows");
   const message = text => { el("vaActivityMessage").textContent = text; };
-  const statuses = {planned:"Planned",active:"In progress",completed:"Completed",cancelled:"Cancelled"};
+  const statuses = {planned:"Planned",active:"In progress",completed:"Completed",on_hold:"On hold",cancelled:"Cancelled"};
+  const categories = {construction:"Construction",festival:"Festival",development:"Village development",charity:"Charity",education:"Education",health:"Health",other:"Other"};
+  const money = n => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);
+  const cents = n => Math.round(Number(n || 0)*100);
+  let expenseTotals = new Map();
   let trash = false;
   let villageId = null, rows = [], editing = null, generation = 0, busy = false, ready = false;
   const client = () => window.srmdcSupabase;
@@ -24,8 +28,8 @@
     form.reset();
     editing = row?.id || null;
     el("vaActivityFormTitle").textContent = editing ? "Edit Activity" : "New Activity";
-    for (const key of ["name","name_telugu","activity_date","description","status"]) {
-      form.elements.namedItem(key).value = row?.[key] ?? (key === "status" ? "planned" : "");
+    for (const key of ["name","name_telugu","activity_date","end_date","estimated_budget","progress_percent","category","description","status"]) {
+      form.elements.namedItem(key).value = row?.[key] ?? ({status:"planned",category:"other",progress_percent:0}[key] ?? "");
     }
     form.elements.namedItem("is_published").checked = row?.is_published === true;
     form.hidden = false;
@@ -33,6 +37,14 @@
   }
   function render() {
     rowsNode.replaceChildren();
+    const summary = el("vaPlanningSummary");
+    summary.replaceChildren();
+    const live = rows.filter(r=>!r.deleted_at && r.status!=="cancelled");
+    const actual = live.reduce((sum,r)=>sum+(expenseTotals.get(r.id)?.total||0),0);
+    for (const [label,value] of [["Activities",live.length],["In progress",live.filter(r=>r.status==="active").length],["Planned budgets",money(live.reduce((sum,r)=>sum+cents(r.estimated_budget),0))],["Recorded expenses",money(actual)]]) {
+      const card=document.createElement("div"), title=document.createElement("small"), number=document.createElement("strong");
+      title.textContent=label;number.textContent=ready?value:"—";card.append(title,number);summary.append(card);
+    }
     const search = el("vaActivitySearch").value.trim().toLowerCase();
     const filter = el("vaActivityFilter").value;
     const visible = rows.filter(r => Boolean(r.deleted_at) === trash && (!filter || filter === r.status) &&
@@ -40,7 +52,9 @@
     for (const row of visible) {
       const tr = document.createElement("tr");
       for (const value of [row.name_telugu ? row.name_telugu + " / " + row.name : row.name,
-        row.activity_date || "—", statuses[row.status] || row.status, row.deleted_at ? "Deleted" : row.is_published ? "Published" : "Draft"]) {
+        [row.activity_date,row.end_date].filter(Boolean).join(" → ") || "—",
+        (categories[row.category]||"Other")+" · "+row.progress_percent+"% · Budget: "+(row.estimated_budget==null?"Not set":money(cents(row.estimated_budget))),
+        "Total: "+money(expenseTotals.get(row.id)?.total||0)+" · Paid: "+money(expenseTotals.get(row.id)?.paid||0)+" · Due: "+money((expenseTotals.get(row.id)?.total||0)-(expenseTotals.get(row.id)?.paid||0)), statuses[row.status] || row.status, row.deleted_at ? "Deleted" : row.is_published ? "Published" : "Draft"]) {
         const td = document.createElement("td");
         td.textContent = value;
         tr.append(td);
@@ -68,7 +82,7 @@
     if (!visible.length) {
       const tr = rowsNode.insertRow();
       const td = tr.insertCell();
-      td.colSpan = 5;
+      td.colSpan = 7;
       td.textContent = ready ? (trash ? "Recycle Bin is empty or no matching records." : "No matching activities.") : "Activities not loaded.";
     }
   }
@@ -78,7 +92,7 @@
     if (villageId !== id) close();
     villageId = id || null;
     ready = false;
-    rows = [];
+    rows = []; expenseTotals = new Map();
     controls();
     render();
     if (!villageId || !client()) { message("Select a village first."); return; }
@@ -87,13 +101,25 @@
       const all = [];
       for (let offset = 0;; offset += 500) {
         const {data,error} = await client().from("village_activities")
-          .select("id,village_id,name,name_telugu,activity_date,description,status,is_published,deleted_at")
+          .select("id,village_id,name,name_telugu,activity_date,description,status,is_published,deleted_at,category,end_date,estimated_budget,progress_percent")
           .eq("village_id",id).order("id").range(offset,offset+499);
         if (token !== generation) return;
         if (error) throw error;
         all.push(...(data || []));
         if (!data || data.length < 500) break;
       }
+      const totals = new Map();
+      for(let offset=0;;offset+=500) {
+        const {data,error}=await client().from("village_expenses").select("id,activity_id,expense_amount,amount_paid,status").eq("village_id",id).order("id").range(offset,offset+499);
+        if(token!==generation)return;
+        if(error)throw error;
+        for(const e of data||[]) if(e.status!=="cancelled") {
+          const t=totals.get(e.activity_id)||{total:0,paid:0};
+          t.total+=cents(e.expense_amount);t.paid+=cents(e.amount_paid);totals.set(e.activity_id,t);
+        }
+        if(!data||data.length<500)break;
+      }
+      expenseTotals=totals;
       rows = all.sort((a,b) => (b.activity_date || "").localeCompare(a.activity_date || "") || a.name.localeCompare(b.name));
       ready = true;
       message(rows.filter(r => !r.deleted_at).length + " activities · " + rows.filter(r => r.deleted_at).length + " deleted.");
@@ -111,9 +137,13 @@
     const value = key => form.elements.namedItem(key).value.trim();
     const payload = {village_id:id,name:value("name"),name_telugu:value("name_telugu") || null,
       activity_date:value("activity_date") || null,description:value("description") || null,
+      category:value("category"),end_date:value("end_date")||null,
+      estimated_budget:value("estimated_budget")===""?null:Number(value("estimated_budget")),
+      progress_percent:Number(value("progress_percent")),
       status:value("status"),is_published:form.elements.namedItem("is_published").checked,
       updated_at:new Date().toISOString()};
     if (!payload.name || !Object.hasOwn(statuses,payload.status)) { message("Enter a valid activity name and status."); return; }
+    if (!Object.hasOwn(categories,payload.category) || !Number.isInteger(payload.progress_percent) || payload.progress_percent<0 || payload.progress_percent>100 || (payload.estimated_budget!==null && (!Number.isFinite(payload.estimated_budget)||payload.estimated_budget<0)) || (payload.end_date && (!payload.activity_date || payload.end_date<payload.activity_date))) {message("Check category, dates, budget and progress.");return;}
     busy = true; controls(); render();
     try {
       const table = client().from("village_activities");

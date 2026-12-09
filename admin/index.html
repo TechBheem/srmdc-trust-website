@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261208-phase24f"
+    href="../assets/css/village-admin.css?v=20261209-phase26a"
   >
 </head>
 
@@ -652,6 +652,15 @@
 
       </header>
 
+      <section id="vaNotifications" class="va-notifications" aria-label="Admin notifications">
+        <div class="va-notification-bar"><button id="vaNoticeToggle" type="button" aria-expanded="false">🔔 Admin alerts <span id="vaNoticeCount">—</span></button><span id="vaNoticeState" role="status">Waiting for village…</span></div>
+        <div id="vaNoticePanel" hidden>
+          <div class="va-notification-settings"><label><input type="checkbox" id="vaNoticeSound"> Jai Sri Ram sound (recorded voice)</label><label>Volume <input type="range" id="vaNoticeVolume" min="0" max="100" value="70"></label><button id="vaNoticeTest" type="button">Test sound</button><button id="vaNoticeRead" type="button">Mark displayed alerts read</button><button id="vaNoticeRefresh" type="button">Refresh</button></div>
+          <p class="va-notification-note">Alerts refresh while the village admin page is open. WhatsApp sharing is manual. Read status and sound preferences are stored in this browser.</p>
+          <ul id="vaNoticeList"></ul>
+        </div>
+      </section>
+
       <div
         id="villageAdminMessage"
         class="village-admin-message hidden"
@@ -879,8 +888,12 @@
           <div class="va-activity-fields">
             <label>Activity name *<input name="name" required maxlength="200"></label>
             <label>తెలుగు పేరు<input name="name_telugu" maxlength="200"></label>
-            <label>Activity date<input name="activity_date" type="date"></label>
-            <label>Status<select name="status"><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
+            <label>Category<select name="category"><option value="other">Other</option><option value="construction">Construction</option><option value="festival">Festival</option><option value="development">Village development</option><option value="charity">Charity</option><option value="education">Education</option><option value="health">Health</option></select></label>
+            <label>Start date<input name="activity_date" type="date"></label>
+            <label>End date<input name="end_date" type="date"></label>
+            <label>Estimated budget (₹)<input name="estimated_budget" type="number" min="0" step="0.01" max="999999999999.99"></label>
+            <label>Progress (%)<input name="progress_percent" type="number" min="0" max="100" step="1" value="0" required></label>
+            <label>Status<select name="status"><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="on_hold">On hold</option><option value="cancelled">Cancelled</option></select></label>
             <label class="va-activity-wide">Description<textarea name="description" maxlength="4000"></textarea></label>
             <label class="va-activity-publish"><input type="checkbox" name="is_published"><span>Publish activity<small>Public display will be enabled in a later phase.</small></span></label>
           </div>
@@ -888,16 +901,17 @@
         </form>
         <div class="va-activity-card va-activity-register">
           <h4>Activity list</h4>
+          <div class="va-planning-summary" id="vaPlanningSummary" aria-live="polite"></div>
           <div class="va-activity-view" role="group" aria-label="Activity records">
             <button type="button" id="vaActivityLive" aria-pressed="true">Activities</button>
             <button type="button" id="vaActivityTrash" aria-pressed="false">Recycle Bin</button>
           </div>
           <div class="va-activity-filters">
           <label>Search <input type="search" id="vaActivitySearch" placeholder="Activity name"></label>
-          <label>Status <select id="vaActivityFilter"><option value="">All</option><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
+          <label>Status <select id="vaActivityFilter"><option value="">All</option><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="on_hold">On hold</option><option value="cancelled">Cancelled</option></select></label>
           </div>
           <p id="vaActivityMessage" role="status" aria-live="polite"></p>
-          <div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Activity</th><th>Date</th><th>Status</th><th>Visibility</th><th>Actions</th></tr></thead><tbody id="vaActivityRows"></tbody></table></div>
+          <div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Activity</th><th>Schedule</th><th>Planning &amp; progress</th><th>Expenses</th><th>Status</th><th>Visibility</th><th>Actions</th></tr></thead><tbody id="vaActivityRows"></tbody></table></div>
         </div>
       </section>
       <!-- DONORS -->
@@ -1744,7 +1758,7 @@
               <label>హామీ పరిమాణం / Pledged quantity *<input name="quantity" type="number" min="0.001" max="99999999999" step="0.001" required></label>
               <label>అందిన పరిమాణం / Received quantity *<input name="received_quantity" type="number" min="0" max="99999999999" step="0.001" value="0" required></label>
               <label>Unit *<input name="unit" required maxlength="50" placeholder="Cents, bags, kg, days"></label>
-              <label>Date *<input name="donation_date" type="date" required></label>
+              <label>Donation date *<input name="donation_date" type="date" required></label><label>Last received date<input name="received_date" type="date"><small>Enter actual receipt date if known.</small></label>
               <label>Estimated value (₹, optional)<input name="estimated_value" type="number" min="0" max="999999999999" step="0.01"></label>
               <label data-vn-land>Survey number (private)<input name="survey_number" maxlength="200"></label>
               <label data-vn-land>Registration reference (private)<input name="registration_reference" maxlength="200"></label>
@@ -1769,6 +1783,8 @@
         <div class="va-activity-card ve-card">
           <label>Activity<select id="veActivity"><option value="">All activities</option></select></label>
           <div class="ve-summary"><div>Expense total<strong id="veTotal">—</strong></div><div>Paid<strong id="vePaid">—</strong></div><div>Outstanding<strong id="veDue">—</strong></div></div>
+          <div class="ve-summary"><div>Estimated budget<strong id="veBudget">—</strong></div><div>Remaining budget<strong id="veRemaining">—</strong></div><div>Budget utilization<strong id="veUtilization">—</strong></div></div>
+          <details class="ve-category-breakdown"><summary>Category-wise expense summary</summary><div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Category</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody id="veBreakdown"></tbody></table></div></details>
           <p id="veMessage" role="status" aria-live="polite"></p>
         </div>
         <form id="veForm" class="va-activity-card va-activity-form" hidden>
@@ -2589,11 +2605,12 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261208-phase24f"
+    src="../assets/js/village-admin.js?v=20261209-phase25b3a"
   ></script>
-  <script src="../assets/js/village-non-monetary.js?v=20261208-phase24e2"></script>
-  <script src="../assets/js/village-activities-admin.js?v=20261207-phase24c"></script>
-  <script src="../assets/js/village-expenses-admin.js?v=20261207-phase24c2a"></script>
+  <script src="../assets/js/village-admin-notifications.js?v=20261209-phase26c2"></script>
+  <script src="../assets/js/village-non-monetary.js?v=20261209-phase25b3a"></script>
+  <script src="../assets/js/village-activities-admin.js?v=20261209-phase25a"></script>
+  <script src="../assets/js/village-expenses-admin.js?v=20261209-phase25b1"></script>
   <script src="../assets/js/village-expense-bill-assistant.js?v=20261207-phase24c2a"></script>
   <!-- ======================================================
        PHASE 3B3B - OFFLINE RECEIPT ENTRY

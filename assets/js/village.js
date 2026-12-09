@@ -239,7 +239,7 @@
   function publicNonMonetaryHtml(rows, land) {
     const esc=escapeVillagePublicHtml;
     const qty=n=>new Intl.NumberFormat("en-IN",{maximumFractionDigits:3}).format(n);
-    const group=(title,items)=>items.length?'<section class="vn-public-group"><h3>'+title+'</h3><div class="vn-public-scroll"><table class="vn-public-table"><thead><tr><th>దాత పేరు</th><th>విరాళం వివరాలు</th><th>హామీ</th><th>అందినవి</th><th>స్థితి</th></tr></thead><tbody>'+items.map(r=>'<tr>'+[r.donor_name,(r.category==="land"?"":(nonMonetaryTypes[r.category]||"ఇతర")+" — ")+r.description,qty(r.quantity)+" "+r.unit,qty(r.received_quantity)+" "+r.unit,Number(r.received_quantity)===Number(r.quantity)?"పూర్తిగా అందినవి":Number(r.received_quantity)>0?"పాక్షికంగా అందినవి":"హామీ"].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></section>':"";
+    const group=(title,items)=>items.length?'<section class="vn-public-group"><h3>'+title+'</h3><div class="vn-public-scroll"><table class="vn-public-table"><thead><tr><th>దాత పేరు</th><th>విరాళం వివరాలు</th><th>హామీ</th><th>అందినవి</th><th>అందిన తేదీ</th><th>స్థితి</th></tr></thead><tbody>'+items.map(r=>'<tr>'+[r.donor_name,(r.category==="land"?"":(nonMonetaryTypes[r.category]||"ఇతర")+" — ")+r.description,qty(r.quantity)+" "+r.unit,qty(r.received_quantity)+" "+r.unit,Number(r.received_quantity)>0&&r.received_date?formatVillagePublicDate(r.received_date):"—",Number(r.received_quantity)===Number(r.quantity)?"పూర్తిగా అందినవి":Number(r.received_quantity)>0?"పాక్షికంగా అందినవి":"హామీ"].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></section>':"";
     return land ? group("భూమి విరాళాలు",rows.filter(r=>r.category==="land")) : group("ఇతర విరాళాలు",rows.filter(r=>r.category!=="land"));
   }
   async function loadPublicNonMonetary(client) {
@@ -252,7 +252,7 @@
     try {
       const rows=[];
       for(let offset=0;;offset+=500){
-        const {data,error}=await client.rpc("get_bodabanda_public_non_monetary").range(offset,offset+499);
+        const {data,error}=await client.rpc("get_bodabanda_public_non_monetary_received").range(offset,offset+499);
         if(token!==publicNonMonetaryLoad)return;
         if(error)throw error;
         rows.push(...(data||[]));
@@ -337,7 +337,7 @@
       "Pending Amount",
       "Status",
       "Commitment Date",
-      "Last Payment Date"
+      "Received Date (Last)"
     ];
 
     const lines = [
@@ -473,7 +473,7 @@
       "type",
       reportType
     );
-    reportUrl.searchParams.set("v", "20261208-phase24e3b");
+    reportUrl.searchParams.set("v", "20261209-phase25b3a");
 
     const reportUrlHref =
       reportUrl.href;
@@ -1116,7 +1116,7 @@
                 </th>
 
                 <th>
-                  Last Payment
+                  Received Date (Last)
                 </th>
               </tr>
             </thead>
@@ -1159,7 +1159,7 @@
           </button>
         </div>
 
-        <script src="../assets/js/village-compact-report.js?v=20261208-phase24e3b"><\/script>
+        <script src="../assets/js/village-compact-report.js?v=20261209-phase25b3a"><\/script>
       </body>
       </html>
     `;

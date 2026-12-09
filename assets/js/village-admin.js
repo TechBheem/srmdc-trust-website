@@ -36,9 +36,9 @@
     node.classList.toggle("hidden", !text);
   }
 
-  function openTab(name) {
+  function openTab(name, expenseActivityId) {
     if (name === "donations") window.SRMDCNonMonetary?.load(state.currentVillage?.id);
-    if (name === "expenses") window.SRMDCExpensesAdmin?.load(state.currentVillage?.id);
+    if (name === "expenses") window.SRMDCExpensesAdmin?.load(state.currentVillage?.id, expenseActivityId);
     if (name === "activities") window.SRMDCActivitiesAdmin?.load(state.currentVillage?.id);
     document.querySelectorAll(".village-admin-tab").forEach((button) => {
       button.classList.toggle(
@@ -629,7 +629,7 @@
       ["Totals exclude cancelled commitments"]
     ];
     const header = ["No.", "Donor", "Residence", "Commitment date", "Committed (INR)",
-      "Received (INR)", "Pending (INR)", "Status", "Last payment date"];
+      "Received (INR)", "Pending (INR)", "Status", "Received date (last payment)"];
     const data = rows.map((r,i) => [i+1,r.donor_name||"",r.residence||"",
       r.commitment_date||"",r.committed,r.received,r.pending,r.calculated_status,
       r.last_payment_date||""]);
@@ -875,10 +875,10 @@
     const types={land:"భూమి",materials:"నిర్మాణ సామగ్రి",gold_silver:"బంగారం, వెండి",idols:"విగ్రహాలు",equipment:"పరికరాలు",food:"అన్నదానం",labour:"శ్రమదానం",services:"సేవలు",other:"ఇతర"};
     const fmt=n=>new Intl.NumberFormat("en-IN",{maximumFractionDigits:3}).format(n);
     const status=r=>Number(r.received_quantity)===Number(r.quantity)?"పూర్తిగా అందినవి":Number(r.received_quantity)>0?"పాక్షికంగా అందినవి":"హామీ";
-    const section=(title,records)=>records.length? '<section class="vn-report"><h3>'+title+'</h3><table><thead><tr><th>దాత పేరు</th><th>విరాళం వివరాలు</th><th>హామీ</th><th>అందినవి</th><th>స్థితి</th></tr></thead><tbody>'+records.map(r=>'<tr>'+[r.donor_name,(r.category==="land"?"":(types[r.category]||"ఇతర")+" — ")+r.description,fmt(r.quantity)+" "+r.unit,fmt(r.received_quantity)+" "+r.unit,status(r)].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></section>':"";
+    const section=(title,records)=>records.length? '<section class="vn-report"><h3>'+title+'</h3><table><thead><tr><th>దాత పేరు</th><th>విరాళం వివరాలు</th><th>హామీ</th><th>అందినవి</th><th>అందిన తేదీ</th><th>స్థితి</th></tr></thead><tbody>'+records.map(r=>'<tr>'+[r.donor_name,(r.category==="land"?"":(types[r.category]||"ఇతర")+" — ")+r.description,fmt(r.quantity)+" "+r.unit,fmt(r.received_quantity)+" "+r.unit,Number(r.received_quantity)>0&&r.received_date?formatVillageDate(r.received_date):"—",status(r)].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></section>':"";
     if(!rows.length)return "";
     if(afterCash)return section("ఇతర విరాళాలు",rows.filter(r=>r.category!=="land"));
-    return '<style>.vn-report{margin:8px 0;color:#204b3b}.vn-report h3,.vn-cash-heading{margin:6px 0;padding:5px 8px;background:#f4eedc;color:#24543d;font-size:14px;border:1px solid #d9c9a3}.vn-report table{table-layout:fixed;font-size:11px}.vn-report th,.vn-report td{padding:4px;overflow-wrap:anywhere;white-space:normal;text-align:left;width:auto}.vn-report th:nth-child(1){width:25%}.vn-report th:nth-child(2){width:39%}.vn-report th:nth-child(3),.vn-report th:nth-child(4),.vn-report th:nth-child(5){width:12%}.vn-report h3{break-after:avoid}</style>'+section("భూమి విరాళాలు",rows.filter(r=>r.category==="land"))+'<h3 class="vn-cash-heading">నగదు విరాళాలు</h3>';
+    return '<style>.vn-report{margin:8px 0;color:#204b3b}.vn-report h3,.vn-cash-heading{margin:6px 0;padding:5px 8px;background:#f4eedc;color:#24543d;font-size:14px;border:1px solid #d9c9a3}.vn-report table{table-layout:fixed;font-size:11px}.vn-report th,.vn-report td{padding:4px;overflow-wrap:anywhere;white-space:normal;text-align:left;width:auto}.vn-report th:nth-child(1){width:22%}.vn-report th:nth-child(2){width:30%}.vn-report th:nth-child(3),.vn-report th:nth-child(4),.vn-report th:nth-child(5),.vn-report th:nth-child(6){width:12%}.vn-report h3{break-after:avoid}</style>'+section("భూమి విరాళాలు",rows.filter(r=>r.category==="land"))+'<h3 class="vn-cash-heading">నగదు విరాళాలు</h3>';
   }
 
   function printDonorReport(report) {
@@ -897,14 +897,14 @@
       Received:"పూర్తిగా అందినవి", Cancelled:"రద్దు" };
     const title = titles[f.status] || "గ్రామ విరాళాల హామీల జాబితా";
     const fmt = n => new Intl.NumberFormat("en-IN", {maximumFractionDigits:2}).format(n);
-    const date = new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata", day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+    const date = new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata", day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date())+" IST";
     const filters = [];
     if (f.search) filters.push("వెతుకులాట: " + f.search);
     if (f.from) filters.push("తేదీ నుండి: " + formatVillageDate(f.from));
     if (f.to) filters.push("తేదీ వరకు: " + formatVillageDate(f.to));
     if (f.min !== "") filters.push("కనిష్ఠ హామీ: ₹" + fmt(Number(f.min)));
     if (f.max !== "") filters.push("గరిష్ఠ హామీ: ₹" + fmt(Number(f.max)));
-    const header = ["క్ర.సం.","దాత పేరు","నివాసం","హామీ తేదీ","హామీ మొత్తం (₹)","అందిన మొత్తం (₹)","అందవలసిన మొత్తం (₹)","స్థితి","చివరి చెల్లింపు"];
+    const header = ["క్ర.సం.","దాత పేరు","నివాసం","హామీ తేదీ","హామీ మొత్తం (₹)","అందిన మొత్తం (₹)","అందవలసిన మొత్తం (₹)","స్థితి","అందిన తేదీ (చివరి)"];
     const display = row => row.map((v,i) => [4,5,6].includes(i) ? fmt(v) :
       [3,8].includes(i) ? (v ? formatVillageDate(v) : "—") :
       i===7 ? (statuses[v] || v) : v);
@@ -940,7 +940,7 @@
     const statuses = {Pending:"అందవలసినవి", "Part Payment":"పాక్షికంగా అందినవి", Received:"పూర్తిగా అందినవి", Cancelled:"రద్దు"};
     const title = titles[f.status] || "గ్రామ విరాళాల హామీల జాబితా";
     const fmt = n => new Intl.NumberFormat("en-IN", {maximumFractionDigits:2}).format(n);
-    const date = new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+    const date = new Intl.DateTimeFormat("en-IN", {timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date())+" IST";
     const singleAmount = f.status === "Pending" || f.status === "Received";
     const amountIndex = f.status === "Received" ? 5 : 6;
     const details = [];
@@ -950,13 +950,14 @@
     if(f.min !== "") details.push("కనిష్ఠ హామీ: ₹"+fmt(Number(f.min)));
     if(f.max !== "") details.push("గరిష్ఠ హామీ: ₹"+fmt(Number(f.max)));
     const amountHeader = amountIndex===5 ? "అందిన మొత్తం" : "అందవలసిన మొత్తం";
-    const headers = singleAmount ? ["క్ర.సం.","దాత పేరు","నివాసం",amountHeader+" (₹)"] :
-      ["క్ర.సం.","దాత పేరు","హామీ (₹)","అందినవి (₹)","బాకీ (₹)","స్థితి"];
-    const rowCells = r => (singleAmount ? [r[0],r[1],r[2],fmt(r[amountIndex])] :
-      [r[0],r[1],fmt(r[4]),fmt(r[5]),fmt(r[6]),statuses[r[7]]||r[7]]);
+    const headers = singleAmount ? ["క్ర.సం.","దాత పేరు","నివాసం",amountHeader+" (₹)","అందిన తేదీ"] :
+      ["క్ర.సం.","దాత పేరు","హామీ (₹)","అందినవి (₹)","బాకీ (₹)","స్థితి","అందిన తేదీ"];
+    const receivedDate = r => r[8]?formatVillageDate(r[8]):"—";
+    const rowCells = r => (singleAmount ? [r[0],r[1],r[2],fmt(r[amountIndex]),receivedDate(r)] :
+      [r[0],r[1],fmt(r[4]),fmt(r[5]),fmt(r[6]),statuses[r[7]]||r[7],receivedDate(r)]);
     const cells = (values,tag) => values.map((v,i)=>'<'+tag+((singleAmount?i===3:[2,3,4].includes(i))?' class="amount"':'')+'>'+esc(v)+'</'+tag+'>').join("");
-    const totals = singleAmount ? ["","మొత్తం","",fmt(report.total[amountIndex])] :
-      ["","మొత్తం",...report.total.slice(4,7).map(fmt),""];
+    const totals = singleAmount ? ["","మొత్తం","",fmt(report.total[amountIndex]),""] :
+      ["","మొత్తం",...report.total.slice(4,7).map(fmt),"",""];
     const win = window.open("", "_blank");
     if(!win) throw new Error("Allow pop-ups to print or save PDF.");
     win.opener = null;
@@ -7777,8 +7778,7 @@ const taxDonationType =
       getCurrentVillage: () => state.currentVillage,
       refreshOverview: loadOverview,
       openExpenseActivity: (id) => {
-        window.SRMDCExpensesAdmin?.selectActivity(id);
-        openTab("expenses");
+        openTab("expenses", id);
       }
     };
   }

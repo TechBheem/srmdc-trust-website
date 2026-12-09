@@ -30,6 +30,18 @@
     const active=scoped.filter(r=>r.status!=="cancelled");
     const total=active.reduce((s,r)=>s+cents(r.expense_amount),0),paid=active.reduce((s,r)=>s+cents(r.amount_paid),0);
     for(const [id,v] of [["veTotal",total],["vePaid",paid],["veDue",total-paid]])el(id).textContent=ready?money(v):"—";
+    const activity=activities.find(a=>a.id===selected);
+    const budget=activity?.estimated_budget==null?null:cents(activity.estimated_budget);
+    el("veBudget").textContent=ready&&budget!==null?money(budget):"—";
+    el("veRemaining").textContent=ready&&budget!==null?money(budget-total):"—";
+    el("veUtilization").textContent=ready&&budget>0?(total/budget*100).toFixed(1)+"%":"—";
+    const breakdown=el("veBreakdown");breakdown.replaceChildren();
+    const groups=new Map();
+    for(const r of active){const key=r.category||"Other",t=groups.get(key)||{total:0,paid:0};t.total+=cents(r.expense_amount);t.paid+=cents(r.amount_paid);groups.set(key,t);}
+    for(const [key,t] of [...groups].sort((a,b)=>b[1].total-a[1].total)){
+      const tr=breakdown.insertRow();for(const value of [key,money(t.total),money(t.paid),money(t.total-t.paid)])tr.insertCell().textContent=value;
+    }
+    if(!groups.size){const td=breakdown.insertRow().insertCell();td.colSpan=4;td.textContent=ready?"No active expenses.":"Loading…";}
     const q=el("veSearch").value.trim().toLowerCase(), cat=el("veCategory").value, from=el("veFrom").value,to=el("veTo").value, status=el("veStatus").value;
     const filtered=scoped.filter(r=>(r.status==="cancelled")===trash && (!cat||r.category===cat) && (!from||r.expense_date&&r.expense_date>=from) && (!to||r.expense_date&&r.expense_date<=to) && (trash||!status||r.status===status) && [r.purpose,r.paid_to,name(r.activity_id)].some(v=>String(v||"").toLowerCase().includes(q)));
     const body=el("veRows");body.replaceChildren();
@@ -51,14 +63,14 @@
       if(error)throw error;result.push(...data);if(data.length<500)return result;
     }
   }
-  async function load(id){
+  async function load(id, requestedActivity){
     if(busy&&id===village)return;
     const token=++generation;
-    if(village!==id){close();selected="";} village=id;ready=false;rows=[];activities=[];controls();render();
+    if(village!==id){close();selected="";} if(requestedActivity!==undefined){selectActivity(requestedActivity);selected=requestedActivity||"";for(const key of ["veSearch","veCategory","veFrom","veTo","veStatus"])el(key).value="";} village=id;ready=false;rows=[];activities=[];controls();render();
     if(!id||!client()){msg("Select a village first.");return;}
     msg("Loading expenses...");
     try{
-      const [a,r]=await Promise.all([fetchAll("village_activities","id,name,name_telugu,status,deleted_at",id),fetchAll("village_expenses","id,activity_id,expense_date,purpose,category,paid_to,payment_mode,expense_amount,amount_paid,status,notes,updated_at",id)]);
+      const [a,r]=await Promise.all([fetchAll("village_activities","id,name,name_telugu,status,deleted_at,estimated_budget",id),fetchAll("village_expenses","id,activity_id,expense_date,purpose,category,paid_to,payment_mode,expense_amount,amount_paid,status,notes,updated_at",id)]);
       if(token!==generation)return;
       activities=a;rows=r.sort((a,b)=>(b.expense_date||"").localeCompare(a.expense_date||""));ready=true;selectors();msg("Expenses loaded.");
     }catch(e){if(token!==generation)return;msg("Unable to load expenses: "+e.message);}
