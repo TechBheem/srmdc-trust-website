@@ -44,12 +44,17 @@
   const display=(v,c)=>v===null||v===undefined||v===""?"—":c.type==="money"?(c.compact?new Intl.NumberFormat("en-IN",{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2}).format(v):money(v)):c.type==="date"?date(v):c.type==="percent"?v+"%":String(v);
   const total=(rows,cols)=>cols.map((c,i)=>c.sum?rows.reduce((s,r)=>s+Math.round((Number(r[c.key])||0)*100),0)/100:i===0?"TOTAL":"");
   function download(blob,name){const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+  function offerDownloads(files,status){
+    if(files.length===1){download(files[0].blob,files[0].name);status.textContent="Report downloaded.";return;}
+    status.textContent="Download each numbered page: ";
+    files.forEach((f,i)=>{const a=el("a","Page "+(i+1));a.href=URL.createObjectURL(f.blob);a.download=f.name;a.style.margin="0 8px";status.append(a);setTimeout(()=>URL.revokeObjectURL(a.href),600000);});
+  }
   let library;
   function loadPDF(){return library ||= new Promise((resolve,reject)=>{if(window.html2pdf)return resolve();const s=el("script");s.src="../assets/js/vendor/html2pdf.bundle.min.js";s.onload=()=>window.html2pdf?resolve():reject(Error("PDF library unavailable"));s.onerror=()=>reject(Error("PDF library unavailable"));document.head.append(s);}).catch(e=>{library=null;throw e;});}
   function table(rows,cols,withTotals=true,grandRows=rows,lang="en"){
-    const t=el("table");t.style.cssText="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#173d30";
+    const t=el("table");t.style.cssText="width:100%;border-collapse:collapse;table-layout:fixed;font:12px/1.35 'Nirmala UI','Noto Sans Telugu','Segoe UI',sans-serif;color:#173d30;letter-spacing:0";
     const cg=el("colgroup"),sumWeight=cols.reduce((n,c)=>n+weight(c),0);cols.forEach(c=>{const col=el("col");col.style.width=(100*weight(c)/sumWeight)+"%";cg.append(col);});t.append(cg);
-    const add=(parent,values,heading)=>{const tr=parent.insertRow();values.forEach((v,i)=>{const c=el(heading?"th":"td",v);c.style.cssText="border:1px solid #d8d0b7;padding:4px;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;line-height:1.35;"+(heading?"background:#f3ecd8;font-weight:bold;":"");if((!heading||parent.tagName==="TFOOT")&&["money","percent"].includes(cols[i].type)){c.style.textAlign="right";c.style.fontVariantNumeric="tabular-nums";}if(heading)c.style.fontSize="11px";tr.append(c);});};
+    const add=(parent,values,heading)=>{const tr=parent.insertRow();values.forEach((v,i)=>{const c=el(heading?"th":"td",v);c.style.cssText="border:1px solid #d8d0b7;padding:4px;white-space:normal;word-break:normal;overflow-wrap:anywhere;letter-spacing:0;vertical-align:middle;line-height:1.35;"+(heading?"background:#f3ecd8;font-weight:bold;":"");if((!heading||parent.tagName==="TFOOT")&&["money","percent"].includes(cols[i].type)){c.style.textAlign="right";c.style.fontVariantNumeric="tabular-nums";}if(heading)c.style.fontSize="11px";tr.append(c);});};
     add(t.createTHead(),cols.map(c=>c.label),true);const b=t.createTBody();rows.forEach(r=>add(b,cols.map(c=>display(r[c.key],c)),false));
     if(withTotals&&cols.some(c=>c.sum))add(t.createTFoot(),total(grandRows,cols).map((v,i)=>v===""?"":i===0?translate(v,lang):display(v,cols[i])),true);return t;
   }
@@ -79,31 +84,41 @@
     }
   }
   function previewReport(node,data){node.replaceChildren();appendSections(node,reportSections(data),data.lang);}
+  function fitPages(data,width,maxHeight,planned){
+    const host=el("div");host.style.cssText="position:absolute;left:-100000px;top:0;visibility:hidden;width:"+width+"px;padding:18px;box-sizing:border-box;font:14px/1.35 'Nirmala UI','Noto Sans Telugu','Segoe UI',sans-serif";
+    document.body.append(host);
+    const result=[];
+    function split(sections){
+      host.replaceChildren();appendSections(host,sections,data.lang);
+      if(host.getBoundingClientRect().height<=maxHeight||sections.reduce((n,s)=>n+s.rows.length,0)<=1){result.push(sections);return;}
+      let count=sections.reduce((n,s)=>n+s.rows.length,0),remaining=Math.ceil(count/2),left=[],right=[];
+      for(const s of sections){const k=Math.min(remaining,s.rows.length);if(k)left.push({...s,rows:s.rows.slice(0,k),totals:s.totals&&k===s.rows.length});if(k<s.rows.length)right.push({...s,rows:s.rows.slice(k)});remaining-=k;}
+      split(left);split(right);
+    }
+    try{planned.forEach(split);}finally{host.remove();}
+    return result;
+  }
   async function renderFiles(data,kind){
     await loadPDF();await document.fonts?.ready;
-    const landscape=data.layout==="landscape", width=landscape?1020:720, chunks=reportPages(data);
-    const files=[];let pdf;const imageCanvases=[];
+    const landscape=data.layout==="landscape", width=landscape?1020:720, chunks=fitPages(data,width,landscape?430:790,reportPages(data));
+    const files=[];let pdf;
     for(let i=0;i<chunks.length;i++){
-      const page=el("div");page.style.cssText="box-sizing:border-box;width:"+width+"px;padding:18px;background:white;color:#173d30;font:14px " + '"Noto Sans Telugu",Arial,sans-serif' + "";
+      const page=el("div");page.style.cssText="box-sizing:border-box;width:"+width+"px;padding:18px;background:white;color:#173d30;font:14px/1.35 'Nirmala UI','Noto Sans Telugu','Segoe UI',sans-serif;";
       const header=el("div");header.style.cssText="text-align:center;border-bottom:1px solid #bca36b;padding-bottom:10px;margin-bottom:10px";
       const logo=el("img");logo.src="../assets/images/village/sita_rama_family.png";logo.style.cssText="float:right;width:64px;height:64px;object-fit:contain";try{await logo.decode();header.append(logo);}catch{}
       header.append(el("div","॥ శ్రీ రామ జయం ॥"),el("h2","శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్"),el("h3",data.title),el("div",data.village+" · "+data.date+" · "+data.rows.length+(data.lang==="te"?" నమోదులు":" records")));page.append(header);
       appendSections(page,chunks[i],data.lang);
 
       page.append(el("p",(data.lang==="te"?"పేజీ ":"Page ")+(i+1)+" / "+chunks.length+" · మన గ్రామం • మన సమాచారం • మన బాధ్యత"));
-      const worker=window.html2pdf().set({margin:8,jsPDF:{unit:"mm",format:"a4",orientation:data.layout},html2canvas:{scale:2,backgroundColor:"#fff",scrollX:0,scrollY:0}}).from(page).toContainer();
+      const worker=window.html2pdf().set({margin:8,jsPDF:{unit:"mm",format:"a4",orientation:data.layout},html2canvas:{scale:2,backgroundColor:"#fff",scrollX:0,scrollY:0,onclone:doc=>{const c=doc.querySelector(".html2pdf__container");if(c)Object.assign(c.style,{left:"0px",right:"auto",top:"0px",margin:"0",transform:"none",width:width+"px"});}}}).from(page).toContainer();
       const container=await worker.get("container");
       Object.assign(container.style,{left:"0px",right:"auto",top:"0px",margin:"0",transform:"none",width:width+"px"});
       Object.assign(container.parentElement.style,{left:"0px",top:"0px",margin:"0",transform:"none"});
       try{
         const canvas=await worker.toCanvas().get("canvas");if(canvas.width<width*2-3||!canvas.height)throw Error("Incomplete capture");
-        if(kind==="png"){if(data.sections&&chunks.length<=4)imageCanvases.push(canvas);const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG failed")),"image/png"));files.push({blob,name:data.name+"-"+(i+1)+".png"});}
+        if(kind==="png"){const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG failed")),"image/png"));files.push({blob,name:data.name+"-page-"+String(i+1).padStart(2,"0")+".png"});}
         else {if(!pdf){pdf=await worker.toPdf().get("pdf");while(pdf.internal.getNumberOfPages())pdf.deletePage(1);}pdf.addPage("a4",data.layout);const w=pdf.internal.pageSize.getWidth(),h=pdf.internal.pageSize.getHeight(),ratio=Math.min((w-16)/canvas.width,(h-16)/canvas.height);pdf.addImage(canvas.toDataURL("image/jpeg",.96),"JPEG",(w-canvas.width*ratio)/2,8,canvas.width*ratio,canvas.height*ratio);}
       }finally{if(container.parentElement?.classList.contains("html2pdf__overlay"))container.parentElement.remove();}
-    }
-    if(kind==="png"&&data.sections&&imageCanvases.length>1){
-      const height=imageCanvases.reduce((n,c)=>n+c.height,0),w=Math.max(...imageCanvases.map(c=>c.width));
-      if(height<=12000&&height*w<=25000000){const joined=el("canvas");joined.width=w;joined.height=height;const ctx=joined.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,height);let y=0;for(const c of imageCanvases){ctx.drawImage(c,0,y);y+=c.height;}const blob=await new Promise(resolve=>joined.toBlob(resolve,"image/png"));if(blob)return [{blob,name:data.name+".png"}];}
     }
     return kind==="png"?files:[{blob:pdf.output("blob"),name:data.name+".pdf"}];
   }
@@ -142,9 +157,9 @@
     button("Excel (.xlsx)",()=>{if(!valid())return;const d=snapshot;download(workbook([[d.title],[d.village,d.date],[d.rows.length+(d.lang==="te"?" నమోదులు":" matching records")],d.cols.map(c=>c.label),...d.rows.map(r=>d.cols.map(c=>c.type==="date"?date(r[c.key]):r[c.key]??"")),total(d.rows,d.cols).map((v,i)=>i===0?translate(v,d.lang):v)],d.cols),d.name+".xlsx");});
     async function action(kind,share){
       if(!valid()||busy)return;const d=snapshot;
-      if(share&&cache?.kind===kind){const files=cache.files.map(f=>new File([f.blob],f.name,{type:f.blob.type}));try{if(navigator.share&&navigator.canShare?.({files})){await navigator.share({files,title:d.title});return;}}catch(e){if(e.name==="AbortError")return;}for(const f of cache.files)download(f.blob,f.name);status.textContent="Downloaded; attach the files manually in WhatsApp.";return;}
+      if(share&&cache?.kind===kind){const files=cache.files.map(f=>new File([f.blob],f.name,{type:f.blob.type}));try{if(navigator.share&&navigator.canShare?.({files})){await navigator.share({files,title:d.title});return;}}catch(e){if(e.name==="AbortError")return;}offerDownloads(cache.files,status);status.append(document.createTextNode(" Attach the downloaded files manually in WhatsApp."));return;}
       busy=true;buttons.querySelectorAll("button").forEach(b=>b.disabled=true);status.textContent="Preparing report…";
-      try{const files=await renderFiles(d,kind);if(snapshot!==d||!valid())return;if(share){cache={kind,files};status.textContent="Ready. Tap Share again to select WhatsApp, or download if sharing is unavailable.";}else{files.forEach(f=>download(f.blob,f.name));status.textContent="Report downloaded.";}}
+      try{const files=await renderFiles(d,kind);if(snapshot!==d||!valid())return;if(share){cache={kind,files};status.textContent="Ready. Tap Share again to select WhatsApp, or download if sharing is unavailable.";}else{offerDownloads(files,status);}}
       catch(e){status.textContent="Export failed. Please try again.";console.error(e);}finally{busy=false;buttons.querySelectorAll("button").forEach(b=>b.disabled=!snapshot?.rows.length);}
     }
     button("PDF",()=>action("pdf",false));button("PNG",()=>action("png",false));button("Share PDF / WhatsApp",()=>action("pdf",true));button("Share PNG / WhatsApp",()=>action("png",true));
