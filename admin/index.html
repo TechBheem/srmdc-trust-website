@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261209-phase26a"
+    href="../assets/css/village-admin.css?v=20261209-phase27ab"
   >
 </head>
 
@@ -910,6 +910,7 @@
           <label>Search <input type="search" id="vaActivitySearch" placeholder="Activity name"></label>
           <label>Status <select id="vaActivityFilter"><option value="">All</option><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="on_hold">On hold</option><option value="cancelled">Cancelled</option></select></label>
           </div>
+          <div id="vrActivities" class="vr-report"></div>
           <p id="vaActivityMessage" role="status" aria-live="polite"></p>
           <div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Activity</th><th>Schedule</th><th>Planning &amp; progress</th><th>Expenses</th><th>Status</th><th>Visibility</th><th>Actions</th></tr></thead><tbody id="vaActivityRows"></tbody></table></div>
         </div>
@@ -1825,6 +1826,7 @@
             <label>From<input id="veFrom" type="date"></label><label>To<input id="veTo" type="date"></label>
             <label>Status<select id="veStatus"><option value="">All</option><option value="pending">Pending</option><option value="part_paid">Partially paid</option><option value="paid">Paid</option></select></label>
           </div>
+          <div id="vrExpenses" class="vr-report"></div>
           <p id="veCount"></p>
           <div class="village-donor-table-wrap"><table class="village-donor-table ve-table"><thead><tr><th>Activity</th><th>Date</th><th>Purpose</th><th>Category</th><th>Vendor</th><th>Expense</th><th>Paid</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead><tbody id="veRows"></tbody></table></div>
         </div>
@@ -2609,8 +2611,9 @@
   ></script>
   <script src="../assets/js/village-admin-notifications.js?v=20261209-phase26c2"></script>
   <script src="../assets/js/village-non-monetary.js?v=20261209-phase25b3a"></script>
-  <script src="../assets/js/village-activities-admin.js?v=20261209-phase25a"></script>
-  <script src="../assets/js/village-expenses-admin.js?v=20261209-phase25b1"></script>
+  <script src="../assets/js/village-report-engine.js?v=20261209-phase27ab"></script>
+  <script src="../assets/js/village-activities-admin.js?v=20261209-phase27ab"></script>
+  <script src="../assets/js/village-expenses-admin.js?v=20261209-phase27ab"></script>
   <script src="../assets/js/village-expense-bill-assistant.js?v=20261207-phase24c2a"></script>
   <!-- ======================================================
        PHASE 3B3B - OFFLINE RECEIPT ENTRY

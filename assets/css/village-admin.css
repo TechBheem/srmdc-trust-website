@@ -2174,3 +2174,16 @@
 #vaNoticeList{list-style:none;padding:0;max-height:420px;overflow:auto}
 #vaNoticeList li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-top:1px solid #e8e0cf}
 #vaNoticeList li strong{flex:1;min-width:150px}#vaNoticeList small{color:#52665e}
+
+/* Phase 27 shared reporting controls */
+.vr-report{margin:16px 0;padding:14px;border:1px solid #ded9c6;border-radius:10px;background:#fbfaf4}
+.vr-report h4{margin:0 0 10px}
+.vr-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.vr-controls label{display:flex;flex-direction:column;gap:5px;font-size:.85rem;font-weight:600;min-width:0}
+.vr-controls input,.vr-controls select{width:100%;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #cfcbb8;border-radius:6px;background:#fff}
+.vr-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.vr-buttons button{border:1px solid #205840;background:white;color:#205840;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer}
+.vr-buttons button:disabled{opacity:.45;cursor:not-allowed}
+.vr-preview{overflow-x:auto;margin-top:12px}
+.vr-preview table{min-width:700px}
+.vr-report [hidden]{display:none!important}
