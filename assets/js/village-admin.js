@@ -3638,16 +3638,26 @@ async function openTaxReportingPanel(
       return;
     }
 
+    state.templeReportVillage = null;
+    window.SRMDCTempleReports?.refresh();
     setTempleStatus(
       "Loading Temple Fund..."
     );
 
+    async function allRows(query) {
+      const all=[];
+      for(let offset=0;;offset+=500){
+        const {data,error}=await query().order("id",{ascending:true}).range(offset,offset+499);
+        if(error)return {error};
+        all.push(...(data||[]));if(!data||data.length<500)return {data:all};
+      }
+    }
     const [
       accountsResult,
       transactionsResult
     ] =
       await Promise.all([
-        client
+        allRows(()=>client
           .from("temple_fund_accounts")
           .select(
             "id,village_id,person_name,relation_details,residence,taken_date,principal_amount,monthly_interest_rate,status,interest_calculated_upto,settled_at,calculated_due_at_settlement,final_settlement_amount,settlement_notes,notes,created_at,updated_at"
@@ -3663,9 +3673,9 @@ async function openTaxReportingPanel(
           .order(
             "created_at",
             { ascending: true }
-          ),
+          )),
 
-        client
+        allRows(()=>client
           .from("temple_fund_transactions")
           .select(
             "id,village_id,account_id,transaction_date,transaction_type,amount,paid_to_or_from,payment_mode,reference_number,document_url,notes,created_at,updated_at"
@@ -3681,8 +3691,9 @@ async function openTaxReportingPanel(
           .order(
             "created_at",
             { ascending: true }
-          )
+          ))
       ]);
+    if(state.currentVillage?.id!==village.id)return;
 
     if (accountsResult.error) {
       console.error(
@@ -3723,6 +3734,8 @@ async function openTaxReportingPanel(
 
     state.templeTransactions =
       transactionsResult.data || [];
+    state.templeReportVillage = village.id;
+    window.SRMDCTempleReports?.refresh();
 
     renderTempleAccounts(rows);
 
@@ -7772,6 +7785,7 @@ const taxDonationType =
         await loadVillages();
       },
       getCurrentVillage: () => state.currentVillage,
+      templeReportSource: () => state.currentVillage && state.templeReportVillage === state.currentVillage.id ? {rows:state.templeAccounts||[],transactions:state.templeTransactions||[],available:calculateTempleAvailableCash(state.templeTransactions)} : null,
       donorReportSource: () => state.currentVillage && state.donorReportVillage === state.currentVillage.id ? {rows:state.donorRows,payments:state.donorPayments||[]} : null,
       refreshOverview: loadOverview,
       openExpenseActivity: (id) => {
