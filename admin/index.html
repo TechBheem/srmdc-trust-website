@@ -2127,9 +2127,6 @@
 
       <!-- DOCUMENTS -->
 
-
-      <!-- DOCUMENTS -->
-
       <section
         class="village-admin-panel"
         data-village-panel="documents"
@@ -2142,52 +2139,14 @@
             <h3>Documents</h3>
           </div>
 
-          <div class="village-admin-actions">
-            <button type="button">+ New Document</button>
-            <button type="button">Upload</button>
-            <button type="button">Export</button>
-          </div>
         </div>
-
-        <div class="village-admin-placeholder">
-          <strong>Document Manager</strong>
-          <p>
-            Village PDFs, images and supporting records
-            will be managed here.
-          </p>
-        </div>
+        <div id="vmDocuments" class="va-activity-card"></div>
       </section>
-
       <!-- GALLERY -->
-
-      <section
-        class="village-admin-panel"
-        data-village-panel="gallery"
-      >
-        <div class="village-admin-toolbar">
-          <div>
-            <p class="village-admin-kicker">
-              PHOTOS & VIDEOS
-            </p>
-            <h3>Event Gallery</h3>
-          </div>
-
-          <div class="village-admin-actions">
-            <button type="button">+ New Event</button>
-            <button type="button">
-              Upload Photos / Videos
-            </button>
-            <button type="button">Export</button>
-          </div>
-        </div>
-
-        <div class="village-admin-placeholder">
-          <strong>Event-wise Gallery</strong>
-          <p>
-            Every event can contain multiple photos and
-            videos, cover media and published media.
-          </p>
-        </div>
+      <section class="village-admin-panel" data-village-panel="gallery">
+        <div class="village-admin-toolbar"><div><p class="village-admin-kicker">PHOTOS &amp; VIDEOS</p><h3>Event Gallery</h3></div></div>
+        <div id="vmEvents" class="va-activity-card"></div>
+        <div id="vmMedia" class="va-activity-card"></div>
       </section>
 
       <!-- OFFLINE RECEIPT BOOKS - PHASE 3B2 -->
@@ -2611,11 +2570,12 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261209-phase27d"
+    src="../assets/js/village-admin.js?v=20261209-phase27f"
   ></script>
   <script src="../assets/js/village-admin-notifications.js?v=20261209-phase26c2"></script>
   <script src="../assets/js/village-non-monetary.js?v=20261209-phase27c"></script>
-  <script src="../assets/js/village-report-engine.js?v=20261209-phase27d"></script>
+  <script src="../assets/js/village-report-engine.js?v=20261209-phase27f"></script>
+  <script src="../assets/js/village-media-admin.js?v=20261209-phase27f"></script>
   <script src="../assets/js/village-temple-reports.js?v=20261209-phase27d"></script>
   <script src="../assets/js/village-donor-reports.js?v=20261209-phase27c1"></script>
   <script src="../assets/js/village-activities-admin.js?v=20261209-phase27ab1"></script>

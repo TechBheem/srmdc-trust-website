@@ -37,6 +37,7 @@
   }
 
   function openTab(name, expenseActivityId) {
+    if (name === "documents" || name === "gallery") window.SRMDCMediaAdmin?.load(state.currentVillage?.id);
     if (name === "donations") window.SRMDCNonMonetary?.load(state.currentVillage?.id);
     if (name === "expenses") window.SRMDCExpensesAdmin?.load(state.currentVillage?.id, expenseActivityId);
     if (name === "activities") window.SRMDCActivitiesAdmin?.load(state.currentVillage?.id);
@@ -172,6 +173,7 @@
     }
 
     state.currentVillage = village;
+    if(document.querySelector('[data-village-panel="documents"].active,[data-village-panel="gallery"].active'))window.SRMDCMediaAdmin?.load(village.id);
     window.SRMDCNonMonetary?.load(village.id);
     window.SRMDCActivitiesAdmin?.load(village.id);
     window.SRMDCExpensesAdmin?.load(village.id);
