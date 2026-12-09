@@ -2187,3 +2187,4 @@
 .vr-preview{overflow-x:auto;margin-top:12px}
 .vr-preview table{min-width:700px}
 .vr-report [hidden]{display:none!important}
+.vr-controls>button{align-self:end;border:1px solid #205840;background:#fff;color:#205840;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer}

@@ -44,7 +44,7 @@
     const t=expenseTotals.get(r.id)||{total:0,paid:0};
     return {name:r.name_telugu?r.name_telugu+" / "+r.name:r.name,category:categories[r.category]||"Other",start:r.activity_date,end:r.end_date,progress:Number(r.progress_percent),budget:r.estimated_budget==null?null:cents(r.estimated_budget)/100,expense:t.total/100,paid:t.paid/100,due:(t.total-t.paid)/100,status:statuses[r.status]||r.status,visibility:r.deleted_at?"Deleted":r.is_published?"Published":"Draft"};
   }
-  const report=window.SRMDCReportEngine?.mount("vrActivities",{id:"activities",title:"Activity Management Report",cols:reportColumns,categories,dateFilter:true},render);
+  const report=window.SRMDCReportEngine?.mount("vrActivities",{id:"activities",title:"Activity Management Report",resetIds:["vaActivitySearch","vaActivityFilter"],cols:reportColumns,categories,dateFilter:true},render);
   function render() {
     rowsNode.replaceChildren();
     const summary = el("vaPlanningSummary");
@@ -64,7 +64,7 @@
     for (const row of visible) {
       const tr = document.createElement("tr");
       for (const value of [row.name_telugu ? row.name_telugu + " / " + row.name : row.name,
-        [row.activity_date,row.end_date].filter(Boolean).join(" → ") || "—",
+        [row.activity_date,row.end_date].filter(Boolean).map(v=>v.split("-").reverse().join("/")).join(" → ") || "—",
         (categories[row.category]||"Other")+" · "+row.progress_percent+"% · Budget: "+(row.estimated_budget==null?"Not set":money(cents(row.estimated_budget))),
         "Total: "+money(expenseTotals.get(row.id)?.total||0)+" · Paid: "+money(expenseTotals.get(row.id)?.paid||0)+" · Due: "+money((expenseTotals.get(row.id)?.total||0)-(expenseTotals.get(row.id)?.paid||0)), statuses[row.status] || row.status, row.deleted_at ? "Deleted" : row.is_published ? "Published" : "Draft"]) {
         const td = document.createElement("td");

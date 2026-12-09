@@ -3,7 +3,13 @@
   const el = (tag, text) => { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; return n; };
   const money = n => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n);
   const date = s => s ? String(s).replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : "—";
-  const today = () => new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"});
+  const today = () => new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+  const timestamp = () => today()+" "+new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date())+" IST";
+  const te={Activity:"కార్యక్రమం",Category:"వర్గం","Start date":"ప్రారంభ తేదీ","End date":"ముగింపు తేదీ","Expense date":"ఖర్చు తేదీ","Progress (%)":"పురోగతి (%)","Budget (₹)":"బడ్జెట్ (₹)","Expenses (₹)":"ఖర్చులు (₹)","Expense (₹)":"ఖర్చు (₹)","Paid (₹)":"చెల్లించినది (₹)","Due (₹)":"బాకీ (₹)",Status:"స్థితి",Visibility:"ప్రచురణ",Purpose:"వివరం",Vendor:"విక్రేత",TOTAL:"మొత్తం",Planned:"ప్రణాళిక","In progress":"కొనసాగుతోంది",Completed:"పూర్తయింది","On hold":"నిలిపివేయబడింది",Cancelled:"రద్దు",Draft:"ముసాయిదా",Published:"ప్రచురితం",Pending:"చెల్లించాలి","Partially paid":"పాక్షిక చెల్లింపు",Paid:"చెల్లించబడింది",Construction:"నిర్మాణం",Festival:"ఉత్సవం",Other:"ఇతర",Materials:"సామగ్రి",Labour:"కూలీలు",Transport:"రవాణా",Pooja:"పూజ",Food:"ఆహారం",Electrical:"విద్యుత్",Water:"నీరు","Village development":"గ్రామ అభివృద్ధి",Charity:"దాతృత్వం",Education:"విద్య",Health:"ఆరోగ్యం","Activity Management Report":"కార్యక్రమ నిర్వహణ నివేదిక","Expense Register Report":"ఖర్చుల నమోదు నివేదిక"};
+  const translate=(v,lang)=>lang==="te"?(te[v]||v):v;
+  const weight=c=>({name:3,activity:2.6,purpose:2.5,vendor:1.5,category:1.2,visibility:.9,progress:.8,status:1.1}[c.key]||1.3);
+  const localRows=(rows,cols,lang)=>rows.map(r=>Object.fromEntries(cols.map(c=>[c.key,["category","status","visibility"].includes(c.key)?translate(r[c.key],lang):r[c.key]])));
+
   const xml = v => String(v??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
   // Minimal standards-based, uncompressed ZIP writer for native Excel workbooks.
   function zip(files) {
@@ -19,15 +25,19 @@
     const end=bytes(22),d=view(end),count=Object.keys(files).length;d.setUint32(0,0x06054b50,true);d.setUint16(8,count,true);d.setUint16(10,count,true);d.setUint32(12,size,true);d.setUint32(16,offset,true);
     return new Blob([...parts,...central,end],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
   }
-  function workbook(matrix) {
+  function workbook(matrix,cols=[],headerIndex=3) {
     const ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main", rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-    const rows=matrix.map((row,i)=>'<row r="'+(i+1)+'">'+row.map(v=>typeof v==="number"&&Number.isFinite(v)?'<c><v>'+v+'</v></c>':'<c t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>').join("")+'</row>').join("");
+    const rows=matrix.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{const style=i===headerIndex||i===matrix.length-1?1:typeof v==="number"&&cols[j]?.type==="money"?2:0;return typeof v==="number"&&Number.isFinite(v)?'<c s="'+(i===matrix.length-1&&cols[j]?.type==="money"?3:style)+'"><v>'+v+'</v></c>':'<c s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';}).join("")+'</row>').join("");
+    const widths=cols.length?'<cols>'+cols.map((c,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.max(14,Math.min(48,Math.round(weight(c)*14)))+'" customWidth="1"/>').join("")+'</cols>':"";
+    const styles='<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF205840"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment wrapText="1" vertical="top"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1"><alignment wrapText="1"/></xf><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
     return zip({
-      "[Content_Types].xml":'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      "[Content_Types].xml":'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
       "_rels/.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
       "xl/workbook.xml":'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets></workbook>',
-      "xl/_rels/workbook.xml.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-      "xl/worksheets/sheet1.xml":'<worksheet xmlns="'+ns+'"><sheetData>'+rows+'</sheetData></worksheet>'
+      "xl/_rels/workbook.xml.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>',
+      "xl/styles.xml":styles,
+      "xl/worksheets/sheet1.xml":'<worksheet xmlns="'+ns+'">'+widths+'<sheetData>'+rows+'</sheetData></worksheet>'
     });
   }
   const display=(v,c)=>v===null||v===undefined||v===""?"—":c.type==="money"?money(v):c.type==="date"?date(v):c.type==="percent"?v+"%":String(v);
@@ -35,11 +45,12 @@
   function download(blob,name){const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
   let library;
   function loadPDF(){return library ||= new Promise((resolve,reject)=>{if(window.html2pdf)return resolve();const s=el("script");s.src="../assets/js/vendor/html2pdf.bundle.min.js";s.onload=()=>window.html2pdf?resolve():reject(Error("PDF library unavailable"));s.onerror=()=>reject(Error("PDF library unavailable"));document.head.append(s);}).catch(e=>{library=null;throw e;});}
-  function table(rows,cols,withTotals=true){
+  function table(rows,cols,withTotals=true,grandRows=rows,lang="en"){
     const t=el("table");t.style.cssText="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#173d30";
-    const add=(parent,values,heading)=>{const tr=parent.insertRow();values.forEach(v=>{const c=el(heading?"th":"td",v);c.style.cssText="border:1px solid #d8d0b7;padding:6px;overflow-wrap:anywhere;vertical-align:top;"+(heading?"background:#f3ecd8;font-weight:bold;":"");tr.append(c);});};
+    const cg=el("colgroup"),sumWeight=cols.reduce((n,c)=>n+weight(c),0);cols.forEach(c=>{const col=el("col");col.style.width=(100*weight(c)/sumWeight)+"%";cg.append(col);});t.append(cg);
+    const add=(parent,values,heading)=>{const tr=parent.insertRow();values.forEach((v,i)=>{const c=el(heading?"th":"td",v);c.style.cssText="border:1px solid #d8d0b7;padding:6px;overflow-wrap:anywhere;vertical-align:top;"+(heading?"background:#f3ecd8;font-weight:bold;":"");if(!heading&&["money","percent"].includes(cols[i].type))c.style.textAlign="right";tr.append(c);});};
     add(t.createTHead(),cols.map(c=>c.label),true);const b=t.createTBody();rows.forEach(r=>add(b,cols.map(c=>display(r[c.key],c)),false));
-    if(withTotals&&cols.some(c=>c.sum))add(t.createTFoot(),total(rows,cols).map((v,i)=>v===""?"":display(v,cols[i])),true);return t;
+    if(withTotals&&cols.some(c=>c.sum))add(t.createTFoot(),total(grandRows,cols).map((v,i)=>v===""?"":i===0?translate(v,lang):display(v,cols[i])),true);return t;
   }
   async function renderFiles(data,kind){
     await loadPDF();await document.fonts?.ready;
@@ -50,10 +61,10 @@
       const page=el("div");page.style.cssText="box-sizing:border-box;width:"+width+"px;padding:18px;background:white;color:#173d30;font:14px " + '"Noto Sans Telugu",Arial,sans-serif' + "";
       const header=el("div");header.style.cssText="text-align:center;border-bottom:1px solid #bca36b;padding-bottom:10px;margin-bottom:10px";
       const logo=el("img");logo.src="../assets/images/village/sita_rama_family.png";logo.style.cssText="float:right;width:64px;height:64px;object-fit:contain";try{await logo.decode();header.append(logo);}catch{}
-      header.append(el("div","॥ శ్రీ రామ జయం ॥"),el("h2","శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్"),el("h3",data.title),el("div",data.village+" · "+data.date+" · "+data.rows.length+" records"));page.append(header);
-      page.append(table(chunks[i],data.cols,false));
-      if(i===chunks.length-1){const summary=el("p",data.cols.filter(c=>c.sum).map(c=>c.label+": "+money(total(data.rows,data.cols)[data.cols.indexOf(c)])).join(" · "));page.append(summary);}
-      page.append(el("p","Page "+(i+1)+" / "+chunks.length+" · మన గ్రామం • మన సమాచారం • మన బాధ్యత"));
+      header.append(el("div","॥ శ్రీ రామ జయం ॥"),el("h2","శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్"),el("h3",data.title),el("div",data.village+" · "+data.date+" · "+data.rows.length+(data.lang==="te"?" నమోదులు":" records")));page.append(header);
+      page.append(table(chunks[i],data.cols,i===chunks.length-1,data.rows,data.lang));
+
+      page.append(el("p",(data.lang==="te"?"పేజీ ":"Page ")+(i+1)+" / "+chunks.length+" · మన గ్రామం • మన సమాచారం • మన బాధ్యత"));
       const worker=window.html2pdf().set({margin:8,jsPDF:{unit:"mm",format:"a4",orientation:data.layout},html2canvas:{scale:2,backgroundColor:"#fff",scrollX:0,scrollY:0}}).from(page).toContainer();
       const container=await worker.get("container");
       Object.assign(container.style,{left:"0px",right:"auto",top:"0px",margin:"0",transform:"none",width:width+"px"});
@@ -76,25 +87,27 @@
     const sort=field("Sort by",select([["","Default order"],...config.cols.map(c=>[c.key,c.label])]));
     const direction=field("Direction",select([["asc","Ascending"],["desc","Descending"]]));
     const layout=field("PDF / image layout",select([["landscape","Landscape"],["portrait","Portrait"]]));
+    const language=field("Report language",select([["en","English"],["te","తెలుగు"]]));
+    const reset=el("button","Reset filters");reset.type="button";controls.append(reset);reset.addEventListener("click",()=>{for(const x of [category,from,to,sort].filter(Boolean))x.value="";direction.value="asc";from?.setCustomValidity("");for(const key of config.resetIds||[]){const x=document.getElementById(key);if(x){x.value="";x.dispatchEvent(new Event("input",{bubbles:true}));x.dispatchEvent(new Event("change",{bubbles:true}));}}rerender();});
     const status=el("p");status.setAttribute("role","status");const buttons=el("div");buttons.className="vr-buttons";const preview=el("div");preview.className="vr-preview";preview.hidden=true;
     node.append(el("h4","Reports & filters"),controls,buttons,status,preview);
     let snapshot=null,cache=null,busy=false,shown=false;
     const currentId=()=>window.SRMDCVillageAdmin?.getCurrentVillage()?.id;
     const valid=()=>snapshot&&!!snapshot.villageId&&snapshot.villageId===currentId()&&!node.closest("[data-village-panel]")?.classList.contains("hidden")&&!document.getElementById("villageAdminView")?.classList.contains("hidden");
     function update(records,ready,trash,village){
-      snapshot=ready&&!trash?{rows:records,villageId:currentId(),cols:config.cols,title:config.title,village,date:today(),layout:layout.value,name:"SRMDC-"+config.id+"-"+today().replace(/\//g,"-")}:null;
+      snapshot=ready&&!trash?{rows:localRows(records,config.cols,language.value),lang:language.value,villageId:currentId(),cols:config.cols.map(c=>({...c,label:translate(c.label,language.value)})),title:translate(config.title,language.value),village,date:timestamp(),layout:layout.value,name:"SRMDC-"+config.id+"-"+today().replace(/\//g,"-")}:null;
       cache=null;status.textContent=trash?"Restore records before exporting.":!ready?"Records not loaded.":records.length+" matching records.";
       buttons.querySelectorAll("button").forEach(b=>b.disabled=busy||!snapshot?.rows.length);
-      preview.replaceChildren();preview.hidden=!shown||!snapshot?.rows.length;if(!preview.hidden)preview.append(table(records,config.cols));
+      preview.replaceChildren();preview.hidden=!shown||!snapshot?.rows.length;if(!preview.hidden)preview.append(table(snapshot.rows,snapshot.cols,true,snapshot.rows,snapshot.lang));
     }
     function filter(records,project){
       const a=records.filter(r=>(!category?.value||project(r).category===config.categories[category.value])&&(!from?.value||project(r).start&&project(r).start>=from.value)&&(!to?.value||project(r).start&&project(r).start<=to.value));
       const key=sort.value;if(key)a.sort((x,y)=>{const p=project(x)[key],q=project(y)[key];if(p==null||p==="")return q==null||q===""?0:1;if(q==null||q==="")return -1;return (typeof p==="number"&&typeof q==="number"?p-q:String(p).localeCompare(String(q),"en",{numeric:true}))*(direction.value==="desc"?-1:1);});return a;
     }
-    for(const input of [category,from,to,sort,direction,layout].filter(Boolean))input.addEventListener("change",()=>{if(from?.value&&to?.value&&from.value>to.value){from.setCustomValidity("From date must not be after To date");from.reportValidity();}else from?.setCustomValidity("");rerender();});
+    for(const input of [category,from,to,sort,direction,layout,language].filter(Boolean))input.addEventListener("change",()=>{if(from?.value&&to?.value&&from.value>to.value){from.setCustomValidity("From date must not be after To date");from.reportValidity();}else from?.setCustomValidity("");rerender();});
     const button=(label,fn)=>{const b=el("button",label);b.type="button";b.disabled=true;b.addEventListener("click",fn);buttons.append(b);};
-    button("Preview",()=>{shown=!shown;preview.hidden=!shown;if(shown&&snapshot)preview.replaceChildren(table(snapshot.rows,snapshot.cols));});
-    button("Excel (.xlsx)",()=>{if(!valid())return;const d=snapshot;download(workbook([[d.title],[d.village,d.date],[d.rows.length+" matching records"],d.cols.map(c=>c.label),...d.rows.map(r=>d.cols.map(c=>c.type==="date"?date(r[c.key]):r[c.key]??"")),total(d.rows,d.cols)]),d.name+".xlsx");});
+    button("Preview",()=>{shown=!shown;preview.hidden=!shown;if(shown&&snapshot)preview.replaceChildren(table(snapshot.rows,snapshot.cols,true,snapshot.rows,snapshot.lang));});
+    button("Excel (.xlsx)",()=>{if(!valid())return;const d=snapshot;download(workbook([[d.title],[d.village,d.date],[d.rows.length+(d.lang==="te"?" నమోదులు":" matching records")],d.cols.map(c=>c.label),...d.rows.map(r=>d.cols.map(c=>c.type==="date"?date(r[c.key]):r[c.key]??"")),total(d.rows,d.cols).map((v,i)=>i===0?translate(v,d.lang):v)],d.cols),d.name+".xlsx");});
     async function action(kind,share){
       if(!valid()||busy)return;const d=snapshot;
       if(share&&cache?.kind===kind){const files=cache.files.map(f=>new File([f.blob],f.name,{type:f.blob.type}));try{if(navigator.share&&navigator.canShare?.({files})){await navigator.share({files,title:d.title});return;}}catch(e){if(e.name==="AbortError")return;}for(const f of cache.files)download(f.blob,f.name);status.textContent="Downloaded; attach the files manually in WhatsApp.";return;}
