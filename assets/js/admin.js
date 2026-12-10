@@ -1,4 +1,5 @@
 (() => {
+  if (window.srmdcRecoveryRedirect) return;
   const config =
     window.SRMDC_SUPABASE_CONFIG;
 
@@ -138,6 +139,7 @@
   // Shared authenticated Admin client.
   // Village Management must reuse this instance.
   window.srmdcSupabase = client;
+  window.srmdcPasswordControls(client, loginForm, document.getElementById("password"), logoutButton);
 
   async function loadAuthorizedDashboard(user) {
     currentAdminUser = user;

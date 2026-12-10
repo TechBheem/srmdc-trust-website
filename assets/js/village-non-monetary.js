@@ -29,6 +29,7 @@
   }
   function render(){
     controls();
+    window.SRMDCDonorReports?.refresh();
     const live=rows.filter(r=>!r.deleted_at);
     for(const [id,value] of [["vnCount",live.length],["vnLandCount",live.filter(r=>r.category==="land").length],["vnReceivedCount",live.filter(r=>Number(r.received_quantity)===Number(r.quantity)).length]])el(id).textContent=ready?value:"—";
     const body=el("vnRows");body.replaceChildren();
@@ -80,7 +81,7 @@
   el("vnNew").onclick=()=>open(null);el("vnCancel").onclick=close;field("category").onchange=category;
   el("vnActive").onclick=()=>{trash=false;close();render();};el("vnTrash").onclick=()=>{trash=true;close();render();};
   el("vnSearch").oninput=render;el("vnCategory").onchange=render;
-  window.SRMDCNonMonetary={load,reportRows(id){
+  window.SRMDCNonMonetary={load,openRecord(id){const r=rows.find(x=>x.id===id);if(!r||r.deleted_at||!ready||busy||current()!==village)return false;open(r);return true;},reportRows(id){
     if(!ready||busy||id!==village||current()!==id)throw Error("Wait for the non-monetary register to finish loading before exporting.");
     return rows.filter(r=>!r.deleted_at).map(r=>({donor_name:r.donor_name,category:r.category,description:r.description,quantity:r.quantity,received_quantity:r.received_quantity,unit:r.unit,donation_date:r.donation_date,received_date:r.received_date}));
   }};

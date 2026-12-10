@@ -17,12 +17,13 @@
 
   <link
     rel="stylesheet"
-    href="../assets/css/admin.css?v=receipt-print-20260924"
+    href="../assets/css/admin.css?v=20261210-phase28b2d"
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261209-phase26a"
+    href="../assets/css/village-admin.css?v=20261210-phase28b2e"
   >
+<script src="../assets/js/auth-recovery-route.js?v=20261210-phase28b2d"></script>
 </head>
 
 <body>
@@ -656,7 +657,8 @@
         <div class="va-notification-bar"><button id="vaNoticeToggle" type="button" aria-expanded="false">🔔 Admin alerts <span id="vaNoticeCount">—</span></button><span id="vaNoticeState" role="status">Waiting for village…</span></div>
         <div id="vaNoticePanel" hidden>
           <div class="va-notification-settings"><label><input type="checkbox" id="vaNoticeSound"> Jai Sri Ram sound (recorded voice)</label><label>Volume <input type="range" id="vaNoticeVolume" min="0" max="100" value="70"></label><button id="vaNoticeTest" type="button">Test sound</button><button id="vaNoticeRead" type="button">Mark displayed alerts read</button><button id="vaNoticeRefresh" type="button">Refresh</button></div>
-          <p class="va-notification-note">Alerts refresh while the village admin page is open. WhatsApp sharing is manual. Read status and sound preferences are stored in this browser.</p>
+          <div class="va-notification-settings va-notification-clear"><label><input type="checkbox" id="vaNoticeSelectAll" disabled> Select all displayed</label><button id="vaNoticeClearSelected" type="button" disabled>Clear selected</button><button id="vaNoticeClearAll" type="button" disabled>Clear all</button></div>
+          <p class="va-notification-note">Alerts refresh while this page is open. Clearing hides notifications for this account and village in this browser only. Records and audit history are retained; clearing does not complete an approval.</p>
           <ul id="vaNoticeList"></ul>
         </div>
       </section>
@@ -807,6 +809,7 @@
 
         </div>
 
+        <div id="vaOverviewReport" class="vr-report"></div>
         <div class="village-admin-module-grid">
 
           <button
@@ -910,6 +913,7 @@
           <label>Search <input type="search" id="vaActivitySearch" placeholder="Activity name"></label>
           <label>Status <select id="vaActivityFilter"><option value="">All</option><option value="planned">Planned</option><option value="active">In progress</option><option value="completed">Completed</option><option value="on_hold">On hold</option><option value="cancelled">Cancelled</option></select></label>
           </div>
+          <div id="vrActivities" class="vr-report"></div>
           <p id="vaActivityMessage" role="status" aria-live="polite"></p>
           <div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Activity</th><th>Schedule</th><th>Planning &amp; progress</th><th>Expenses</th><th>Status</th><th>Visibility</th><th>Actions</th></tr></thead><tbody id="vaActivityRows"></tbody></table></div>
         </div>
@@ -1635,6 +1639,7 @@
               <label>Status / స్థితి
                 <select id="villageFilterStatus">
                   <option value="">All active statuses</option>
+                  <option value="Outstanding">All outstanding (pending + partial)</option>
                   <option value="Pending">Pending</option>
                   <option value="Part Payment">Partially Received</option>
                   <option value="Received">Fully Received</option>
@@ -1658,6 +1663,8 @@
             </div>
             <button id="villageFilterReset" class="secondary-button" type="button">Reset filters</button>
           </details>
+          <div id="vrDonorCombined" class="vr-report"></div>
+          <details class="vr-report"><summary>Payment history / collection report</summary><div id="vrDonorPayments"></div></details>
           <div class="village-donor-filter-count" id="villageFilterCount" role="status" aria-live="polite"></div>
 
           <div
@@ -1823,8 +1830,9 @@
             <label>Search<input id="veSearch" type="search" placeholder="Purpose or vendor"></label>
             <label>Category<select id="veCategory"><option value="">All</option><option>Materials</option><option>Labour</option><option>Transport</option><option>Pooja</option><option>Food</option><option>Electrical</option><option>Water</option><option>Other</option></select></label>
             <label>From<input id="veFrom" type="date"></label><label>To<input id="veTo" type="date"></label>
-            <label>Status<select id="veStatus"><option value="">All</option><option value="pending">Pending</option><option value="part_paid">Partially paid</option><option value="paid">Paid</option></select></label>
+            <label>Status<select id="veStatus"><option value="">All</option><option value="unpaid">All unpaid (pending + partial)</option><option value="has_payment">Expenses with payments</option><option value="pending">Pending</option><option value="part_paid">Partially paid</option><option value="paid">Paid</option></select></label>
           </div>
+          <div id="vrExpenses" class="vr-report"></div>
           <p id="veCount"></p>
           <div class="village-donor-table-wrap"><table class="village-donor-table ve-table"><thead><tr><th>Activity</th><th>Date</th><th>Purpose</th><th>Category</th><th>Vendor</th><th>Expense</th><th>Paid</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead><tbody id="veRows"></tbody></table></div>
         </div>
@@ -1930,6 +1938,8 @@
             </div>
           </div>
 
+          <div id="vrTempleAccounts" class="vr-report"></div>
+          <details class="vr-report"><summary>Temple Fund transaction statement</summary><label>Account <select id="vrTempleAccountSelect"><option value="">All accounts / fund entries</option></select></label><div id="vrTempleTransactions"></div></details>
           <div class="village-temple-top-scroll" aria-hidden="true">
             <div class="village-temple-top-scroll-spacer"></div>
           </div>
@@ -2121,9 +2131,6 @@
 
       <!-- DOCUMENTS -->
 
-
-      <!-- DOCUMENTS -->
-
       <section
         class="village-admin-panel"
         data-village-panel="documents"
@@ -2136,52 +2143,14 @@
             <h3>Documents</h3>
           </div>
 
-          <div class="village-admin-actions">
-            <button type="button">+ New Document</button>
-            <button type="button">Upload</button>
-            <button type="button">Export</button>
-          </div>
         </div>
-
-        <div class="village-admin-placeholder">
-          <strong>Document Manager</strong>
-          <p>
-            Village PDFs, images and supporting records
-            will be managed here.
-          </p>
-        </div>
+        <div id="vmDocuments" class="va-activity-card"></div>
       </section>
-
       <!-- GALLERY -->
-
-      <section
-        class="village-admin-panel"
-        data-village-panel="gallery"
-      >
-        <div class="village-admin-toolbar">
-          <div>
-            <p class="village-admin-kicker">
-              PHOTOS & VIDEOS
-            </p>
-            <h3>Event Gallery</h3>
-          </div>
-
-          <div class="village-admin-actions">
-            <button type="button">+ New Event</button>
-            <button type="button">
-              Upload Photos / Videos
-            </button>
-            <button type="button">Export</button>
-          </div>
-        </div>
-
-        <div class="village-admin-placeholder">
-          <strong>Event-wise Gallery</strong>
-          <p>
-            Every event can contain multiple photos and
-            videos, cover media and published media.
-          </p>
-        </div>
+      <section class="village-admin-panel" data-village-panel="gallery">
+        <div class="village-admin-toolbar"><div><p class="village-admin-kicker">PHOTOS &amp; VIDEOS</p><h3>Event Gallery</h3></div></div>
+        <div id="vmEvents" class="va-activity-card"></div>
+        <div id="vmMedia" class="va-activity-card"></div>
       </section>
 
       <!-- OFFLINE RECEIPT BOOKS - PHASE 3B2 -->
@@ -2544,9 +2513,7 @@
           </div>
 
           <div class="village-admin-actions">
-            <button type="button">
-              Edit Village
-            </button>
+            <button type="button" id="vaSettingsRefresh">Refresh configuration</button>
           </div>
         </div>
 
@@ -2574,15 +2541,8 @@
 
         </div>
 
-        <div class="village-admin-placeholder">
-          <strong>Portal Appearance & Access</strong>
-          <p>
-            Entrance background, village title, subtitle,
-            PIN, gallery settings and Village Admin access
-            will be managed here.
-          </p>
-        </div>
-
+        <div id="vaSettingsReport" class="vr-report"></div>
+        <p>Portal access, PIN and financial defaults are intentionally not editable here. Existing administrator controls remain unchanged.</p>
       </section>
 
     </section>
@@ -2597,21 +2557,27 @@
   ></script>
 
     <script
-    src="../assets/js/vendor/qrcode.min.js?v=1.0.0"
+    src="../assets/js/vendor/qrcode.min.js?v=20261210-phase28b2d"
   ></script>
+<script src="../assets/js/account-password.js?v=20261210-phase28b2d"></script>
 <script
-    src="../assets/js/admin.js?v=encoding-cleanup-20260924"
+    src="../assets/js/admin.js?v=20261210-phase28b2d"
   ></script>
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261209-phase25b3a"
+    src="../assets/js/village-admin.js?v=20261210-phase28b2d"
   ></script>
-  <script src="../assets/js/village-admin-notifications.js?v=20261209-phase26c2"></script>
-  <script src="../assets/js/village-non-monetary.js?v=20261209-phase25b3a"></script>
-  <script src="../assets/js/village-activities-admin.js?v=20261209-phase25a"></script>
-  <script src="../assets/js/village-expenses-admin.js?v=20261209-phase25b1"></script>
-  <script src="../assets/js/village-expense-bill-assistant.js?v=20261207-phase24c2a"></script>
+  <script src="../assets/js/village-admin-notifications.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-report-engine.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-non-monetary.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-overview-admin.js?v=20261210-phase28b2e"></script>
+  <script src="../assets/js/village-media-admin.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-temple-reports.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-donor-reports.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-activities-admin.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-expenses-admin.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-expense-bill-assistant.js?v=20261210-phase28b2d"></script>
   <!-- ======================================================
        PHASE 3B3B - OFFLINE RECEIPT ENTRY
        PREVIEW ONLY - NO DATABASE WRITE
@@ -2970,7 +2936,7 @@
   </div>
 
   <script
-    src="../assets/js/offline-receipts-admin.js?v=20261003-phase19e1"
+    src="../assets/js/offline-receipts-admin.js?v=20261210-phase28b2d"
   ></script>
 
 <div

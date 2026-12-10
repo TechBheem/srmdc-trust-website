@@ -35,6 +35,16 @@
     form.hidden = false;
     form.elements.namedItem("name").focus();
   }
+  const reportColumns = [
+    {key:"name",label:"Activity"},{key:"category",label:"Category"},{key:"start",label:"Start date",type:"date"},{key:"end",label:"End date",type:"date"},
+    {key:"progress",label:"Progress (%)",type:"percent"},{key:"budget",label:"Budget (₹)",type:"money",sum:true},{key:"expense",label:"Expenses (₹)",type:"money",sum:true},
+    {key:"paid",label:"Paid (₹)",type:"money",sum:true},{key:"due",label:"Due (₹)",type:"money",sum:true},{key:"status",label:"Status"},{key:"visibility",label:"Visibility"}
+  ];
+  function project(r) {
+    const t=expenseTotals.get(r.id)||{total:0,paid:0};
+    return {name:r.name_telugu?r.name_telugu+" / "+r.name:r.name,category:categories[r.category]||"Other",start:r.activity_date,end:r.end_date,progress:Number(r.progress_percent),budget:r.estimated_budget==null?null:cents(r.estimated_budget)/100,expense:t.total/100,paid:t.paid/100,due:(t.total-t.paid)/100,status:statuses[r.status]||r.status,visibility:r.deleted_at?"Deleted":r.is_published?"Published":"Draft"};
+  }
+  const report=window.SRMDCReportEngine?.mount("vrActivities",{id:"activities",title:"Activity Management Report",resetIds:["vaActivitySearch","vaActivityFilter"],cols:reportColumns,categories,dateFilter:true},render);
   function render() {
     rowsNode.replaceChildren();
     const summary = el("vaPlanningSummary");
@@ -47,12 +57,14 @@
     }
     const search = el("vaActivitySearch").value.trim().toLowerCase();
     const filter = el("vaActivityFilter").value;
-    const visible = rows.filter(r => Boolean(r.deleted_at) === trash && (!filter || filter === r.status) &&
+    let visible = rows.filter(r => Boolean(r.deleted_at) === trash && (!filter || filter === r.status) &&
       [r.name,r.name_telugu].some(n => String(n || "").toLowerCase().includes(search)));
+    if(report)visible=report.filter(visible,project);
+    report?.update(visible.map(project),ready&&!busy&&current()===villageId,trash,window.SRMDCVillageAdmin?.getCurrentVillage()?.name_telugu||window.SRMDCVillageAdmin?.getCurrentVillage()?.name||"");
     for (const row of visible) {
       const tr = document.createElement("tr");
       for (const value of [row.name_telugu ? row.name_telugu + " / " + row.name : row.name,
-        [row.activity_date,row.end_date].filter(Boolean).join(" → ") || "—",
+        [row.activity_date,row.end_date].filter(Boolean).map(v=>v.split("-").reverse().join("/")).join(" → ") || "—",
         (categories[row.category]||"Other")+" · "+row.progress_percent+"% · Budget: "+(row.estimated_budget==null?"Not set":money(cents(row.estimated_budget))),
         "Total: "+money(expenseTotals.get(row.id)?.total||0)+" · Paid: "+money(expenseTotals.get(row.id)?.paid||0)+" · Due: "+money((expenseTotals.get(row.id)?.total||0)-(expenseTotals.get(row.id)?.paid||0)), statuses[row.status] || row.status, row.deleted_at ? "Deleted" : row.is_published ? "Published" : "Draft"]) {
         const td = document.createElement("td");
@@ -198,7 +210,7 @@
   el("vaActivityCancel").addEventListener("click", close);
   el("vaActivitySearch").addEventListener("input", render);
   el("vaActivityFilter").addEventListener("change", render);
-  window.SRMDCActivitiesAdmin = {load};
+  window.SRMDCActivitiesAdmin = {load,openRecord(id){const r=rows.find(x=>x.id===id);if(!r||r.deleted_at||!ready||busy||current()!==villageId)return false;open(r);return true;}};
   controls();
   render();
 })();

@@ -1,67 +1,17 @@
 (() => {
+  if (window.srmdcRecoveryRedirect) return;
   "use strict";
 
-  /*
-   * MANA BODABANDA V1
-   *
-   * IMPORTANT:
-   * This client-side PIN is only a temporary visibility gate.
-   * Sensitive village records must later be protected using
-   * server-side / Supabase authorization policies.
-   */
-
-  const CONFIG = {
-    portalName: "మన బోడబండ",
-
-    /*
-     * TEMPORARY LOCALHOST PIN.
-     *
-     * Change this before any public deployment.
-     * Phase 1B will move access control into a safer design.
-     */
-    temporaryPin: "524226"
-  };
-
-  const gate =
-    document.getElementById("villageGate");
-
-  const portal =
-    document.getElementById("villagePortal");
-
-  const form =
-    document.getElementById("villagePinForm");
-
-  const pin =
-    document.getElementById("villagePin");
-
-  const message =
-    document.getElementById("pinMessage");
-
-  const logout =
-    document.getElementById("villageLogout");
-
-  function showPortal() {
-    gate.classList.add("hidden");
-    portal.classList.remove("hidden");
-
-    sessionStorage.setItem(
-      "mana-bodabanda-access",
-      "yes"
-    );
-  }
-
-  function showGate() {
-    portal.classList.add("hidden");
-    gate.classList.remove("hidden");
-
-    sessionStorage.removeItem(
-      "mana-bodabanda-access"
-    );
-
-    pin.value = "";
-    pin.focus();
-  }
-
+  const gate=document.getElementById("villageGate"),portal=document.getElementById("villagePortal"),form=document.getElementById("villagePinForm"),pin=document.getElementById("villagePin"),email=document.getElementById("villageEmail"),message=document.getElementById("pinMessage"),logout=document.getElementById("villageLogout");
+  const config=window.SRMDC_SUPABASE_CONFIG;
+  const memberClient=window.supabase&&config?window.supabase.createClient(config.url,config.publishableKey,{auth:{storageKey:"srmdc-village-member-auth",persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+  let memberVillage=null,loginBusy=false;
+  const notices=window.SRMDCMemberNotices?.(memberClient,openSection);
+  if(memberClient) window.srmdcPasswordControls(memberClient, form, pin, logout);
+  sessionStorage.removeItem("mana-bodabanda-access");
+  function showPortal(){gate.classList.add("hidden");portal.classList.remove("hidden");}
+  function showGate(){notices?.stop();portal.classList.add("hidden");gate.classList.remove("hidden");pin.value="";}
+  async function memberReport(kind){if(!memberClient||!memberVillage)return {data:null,error:{message:"Village login required"}};return memberClient.rpc("phase28_member_report",{p_kind:kind});}
   function openSection(sectionId) {
     document
       .querySelectorAll(".portal-section")
@@ -87,23 +37,22 @@
     });
   }
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    if (pin.value.trim() === CONFIG.temporaryPin) {
-      message.textContent = "";
-      showPortal();
-      return;
-    }
-
-    message.textContent =
-      "PIN సరైనది కాదు. మళ్లీ ప్రయత్నించండి.";
-
-    pin.select();
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();if(loginBusy)return;loginBusy=true;const submit=form.querySelector('button[type="submit"]');submit.disabled=true;message.textContent="Signing in…";
+    try{
+      if(!memberClient)throw Error("Login unavailable");
+      const {error}=await memberClient.auth.signInWithPassword({email:email.value.trim(),password:pin.value});pin.value="";
+      if(error)throw error;
+      const result=await memberClient.rpc("phase28_member_village");if(result.error||!result.data)throw Error("Village membership required");
+      memberVillage=result.data;message.textContent="";showPortal();
+      notices?.start(memberVillage).catch(()=>{});
+      await Promise.all([loadPublicVillageDonations(),loadPublicTempleFund()]);
+      window.refreshTempleHorizontalScroll?.();
+    }catch(e){memberVillage=null;showGate();await memberClient?.auth.signOut({scope:"local"});message.textContent="Sign-in failed or village membership not approved. Contact the Trust administrator.";}
+    finally{loginBusy=false;submit.disabled=false;}
   });
-
-  logout.addEventListener("click", showGate);
-
+  logout.addEventListener("click",async()=>{memberVillage=null;showGate();try{await memberClient?.auth.signOut({scope:"local"});}finally{location.reload();}});
+  memberClient?.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"&&memberVillage){memberVillage=null;showGate();location.reload();}});
   document
     .querySelectorAll(".nav-link")
     .forEach((button) => {
@@ -119,14 +68,6 @@
         openSection(button.dataset.open);
       });
     });
-
-  if (
-    sessionStorage.getItem(
-      "mana-bodabanda-access"
-    ) === "yes"
-  ) {
-    showPortal();
-  }
 
   /* ---------------------------------------------------------
      PUBLIC VILLAGE DONATIONS
@@ -250,14 +191,10 @@
     publicNonMonetaryRows=null;
     panel.hidden=false;panel.textContent="భూమి మరియు ఇతర విరాళాలు లోడ్ అవుతున్నాయి…";
     try {
-      const rows=[];
-      for(let offset=0;;offset+=500){
-        const {data,error}=await client.rpc("get_bodabanda_public_non_monetary_received").range(offset,offset+499);
-        if(token!==publicNonMonetaryLoad)return;
-        if(error)throw error;
-        rows.push(...(data||[]));
-        if(!data||data.length<500)break;
-      }
+      const result=await memberReport("non_monetary");
+      if(token!==publicNonMonetaryLoad)return;
+      if(result.error)throw result.error;
+      const rows=result.data||[];
       publicNonMonetaryRows=rows;
       panel.innerHTML=publicNonMonetaryHtml(rows,true);
       panel.hidden=!rows.some(r=>r.category==="land");
@@ -1474,90 +1411,9 @@ function bindPublicDonationReportActions() {
       return;
     }
 
-    const client =
-      window.supabase.createClient(
-        config.url,
-        config.publishableKey
-      );
-
-    const villageResult =
-      await client
-        .from("villages")
-        .select(
-          "id,slug,name,name_telugu,is_active"
-        )
-        .eq("slug", "bodabanda")
-        .eq("is_active", true)
-        .maybeSingle();
-
-    if (
-      villageResult.error ||
-      !villageResult.data?.id
-    ) {
-      console.error(
-        "Unable to load public village:",
-        villageResult.error
-      );
-
-      if (body) {
-        body.innerHTML = `
-          <tr>
-            <td
-              colspan="9"
-              class="empty-state"
-            >
-              \u0C17\u0C4D\u0C30\u0C3E\u0C2E
-              \u0C35\u0C3F\u0C35\u0C30\u0C3E\u0C32\u0C41
-              \u0C32\u0C4B\u0C21\u0C4D
-              \u0C15\u0C3E\u0C32\u0C47\u0C26\u0C41.
-            </td>
-          </tr>
-        `;
-      }
-
-      return;
-    }
-
-    const villageId =
-      villageResult.data.id;
-
-    await loadPublicNonMonetary(client);
-
-    const results =
-      await Promise.all([
-        client
-          .from("village_commitments")
-          .select(
-            "id,donor_name,residence,commitment_date,committed_amount,is_cancelled,created_at"
-          )
-          .eq(
-            "village_id",
-            villageId
-          )
-          .eq(
-            "is_cancelled",
-            false
-          ),
-
-        client
-          .from(
-            "village_commitment_payments"
-          )
-          .select(
-            "id,commitment_id,payment_date,amount"
-          )
-          .eq(
-            "village_id",
-            villageId
-          )
-          .order(
-            "payment_date",
-            {
-              ascending: true
-            }
-          )
-      ]);
-
+    if(!memberVillage)return;
+    await loadPublicNonMonetary(memberClient);
+    const results=await Promise.all([memberReport("commitments"),memberReport("payments")]);
     const commitmentResult =
       results[0];
 
@@ -3301,60 +3157,8 @@ function bindPublicDonationReportActions() {
       return;
     }
 
-    const client =
-      window.supabase.createClient(
-        config.url,
-        config.publishableKey
-      );
-
-    const villageResult =
-      await client
-        .from("villages")
-        .select("id")
-        .eq("slug", "bodabanda")
-        .eq("is_active", true)
-        .maybeSingle();
-
-    if (
-      villageResult.error ||
-      !villageResult.data?.id
-    ) {
-      console.error(
-        "Unable to load public Temple Fund village:",
-        villageResult.error
-      );
-      return;
-    }
-
-    const villageId =
-      villageResult.data.id;
-
-    const [
-      accountsResult,
-      transactionsResult
-    ] =
-      await Promise.all([
-        client
-          .from("temple_fund_accounts")
-          .select(
-            "id,person_name,relation_details,residence,taken_date,principal_amount,monthly_interest_rate,status,notes,settlement_notes,interest_calculated_upto,settled_at,calculated_due_at_settlement,final_settlement_amount,interest_calculated_upto,settled_at,calculated_due_at_settlement,final_settlement_amount"
-          )
-          .eq(
-            "village_id",
-            villageId
-          ),
-
-        client
-          .from("temple_fund_transactions")
-          .select(
-            "account_id,transaction_type,amount"
-          )
-          .eq(
-            "village_id",
-            villageId
-          )
-      ]);
-
+    if(!memberVillage)return;
+    const [accountsResult,transactionsResult]=await Promise.all([memberReport("temple_accounts"),memberReport("temple_transactions")]);
     if (
       accountsResult.error ||
       transactionsResult.error
@@ -3756,31 +3560,8 @@ function bindPublicDonationReportActions() {
       setupVillagePublicPaymentRequests();
 
       bindPublicDonationReportActions();
-  loadPublicVillageDonations()
-        .catch((error) => {
-          console.error(
-            "Public village donation loading failed:",
-            error
-          );
-        });
-
       bindTempleFundFreezePreference();
       bindTempleFundReportActions();
-      loadPublicTempleFund()
-        .then(() => {
-          if (
-            typeof window.refreshTempleHorizontalScroll ===
-            "function"
-          ) {
-            window.refreshTempleHorizontalScroll();
-          }
-        })
-        .catch((error) => {
-          console.error(
-            "Public Temple Fund loading failed:",
-            error
-          );
-        });
     }
   );
 

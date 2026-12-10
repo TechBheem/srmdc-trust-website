@@ -25,6 +25,12 @@
     if(!activities.some(a=>a.id===selected))selected="";
     node.value=selected;
   }
+  const reportColumns=[
+    {key:"activity",label:"Activity"},{key:"date",label:"Expense date",type:"date"},{key:"purpose",label:"Purpose"},{key:"category",label:"Category"},
+    {key:"vendor",label:"Vendor"},{key:"expense",label:"Expense (₹)",type:"money",sum:true},{key:"paid",label:"Paid (₹)",type:"money",sum:true},{key:"due",label:"Due (₹)",type:"money",sum:true},{key:"status",label:"Status"}
+  ];
+  const project=r=>({activity:name(r.activity_id),date:r.expense_date,purpose:r.purpose,category:r.category||"Other",vendor:r.paid_to,expense:cents(r.expense_amount)/100,paid:cents(r.amount_paid)/100,due:(cents(r.expense_amount)-cents(r.amount_paid))/100,status:statuses[r.status]||r.status});
+  const report=window.SRMDCReportEngine?.mount("vrExpenses",{id:"expenses",title:"Expense Register Report",resetIds:["veSearch","veCategory","veFrom","veTo","veStatus","veActivity"],cols:reportColumns},render);
   function render(){
     const scoped=rows.filter(r=>!selected||r.activity_id===selected);
     const active=scoped.filter(r=>r.status!=="cancelled");
@@ -43,11 +49,13 @@
     }
     if(!groups.size){const td=breakdown.insertRow().insertCell();td.colSpan=4;td.textContent=ready?"No active expenses.":"Loading…";}
     const q=el("veSearch").value.trim().toLowerCase(), cat=el("veCategory").value, from=el("veFrom").value,to=el("veTo").value, status=el("veStatus").value;
-    const filtered=scoped.filter(r=>(r.status==="cancelled")===trash && (!cat||r.category===cat) && (!from||r.expense_date&&r.expense_date>=from) && (!to||r.expense_date&&r.expense_date<=to) && (trash||!status||r.status===status) && [r.purpose,r.paid_to,name(r.activity_id)].some(v=>String(v||"").toLowerCase().includes(q)));
+    let filtered=scoped.filter(r=>(r.status==="cancelled")===trash && (!cat||r.category===cat) && (!from||r.expense_date&&r.expense_date>=from) && (!to||r.expense_date&&r.expense_date<=to) && (trash||!status||(status==="unpaid"?cents(r.expense_amount)>cents(r.amount_paid):status==="has_payment"?cents(r.amount_paid)>0:r.status===status)) && [r.purpose,r.paid_to,name(r.activity_id)].some(v=>String(v||"").toLowerCase().includes(q)));
+    if(report)filtered=report.filter(filtered,project);
+    report?.update(filtered.map(project),ready&&!busy&&current()===village,trash,window.SRMDCVillageAdmin?.getCurrentVillage()?.name_telugu||window.SRMDCVillageAdmin?.getCurrentVillage()?.name||"");
     const body=el("veRows");body.replaceChildren();
     for(const r of filtered){
       const tr=body.insertRow();
-      for(const v of [name(r.activity_id),r.expense_date||"—",r.purpose,r.category||"Other",r.paid_to||"—",money(cents(r.expense_amount)),money(cents(r.amount_paid)),money(cents(r.expense_amount)-cents(r.amount_paid)),statuses[r.status]||r.status])tr.insertCell().textContent=v;
+      for(const v of [name(r.activity_id),r.expense_date?r.expense_date.split("-").reverse().join("/"):"—",r.purpose,r.category||"Other",r.paid_to||"—",money(cents(r.expense_amount)),money(cents(r.amount_paid)),money(cents(r.expense_amount)-cents(r.amount_paid)),statuses[r.status]||r.status])tr.insertCell().textContent=v;
       const td=tr.insertCell();
       const action=(label,fn,disabled=false)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=busy||!ready||disabled;b.addEventListener("click",fn);td.append(b);};
       if(r.status==="cancelled")action("Restore",()=>cancel(r,false));
@@ -114,5 +122,5 @@
   el("veNew").addEventListener("click",()=>open(null));el("veCancel").addEventListener("click",close);
   for(const id of ["veSearch","veCategory","veFrom","veTo","veStatus"])el(id).addEventListener("input",render);
   for(const [id,value] of [["veLive",false],["veTrash",true]])el(id).addEventListener("click",()=>{trash=value;el("veLive").setAttribute("aria-pressed",String(!value));el("veTrash").setAttribute("aria-pressed",String(value));render();});
-  window.SRMDCExpensesAdmin={load,selectActivity};controls();render();
+  window.SRMDCExpensesAdmin={load,selectActivity,openSource(scope={}){report?.openSource();for(const [id,v] of [["veFrom",scope.from],["veTo",scope.to],["veStatus",scope.status]])el(id).value=v||"";render();},openRecord(id){const r=rows.find(x=>x.id===id);if(!r||r.status==="cancelled"||!ready||busy||current()!==village)return false;open(r);return true;}};controls();render();
 })();
