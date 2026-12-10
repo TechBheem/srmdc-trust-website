@@ -28,7 +28,6 @@
   const active = () => gateOpen() && !document.hidden && inView;
   function render(){
     sound.setAttribute("aria-label", audible ? "Stop devotional chant" : "Play devotional chant");
-    sound.title = audible ? "Stop chant" : "Play chant";
     sound.setAttribute("aria-pressed",String(audible));
     sound.disabled = failed;
   }
@@ -42,6 +41,8 @@
       if(audible){audible=false;video.muted=true;render();status.textContent="Tap the video to retry sound.";}
     });
   }
+  // Pointer focus on a viewport-sized button can scroll the page; keep keyboard activation intact.
+  sound.addEventListener("mousedown", event => event.preventDefault());
   sound.addEventListener("click",()=>{audible=!audible;if(audible)animate=true; else if(reduced.matches)animate=false;status.textContent="";render();sync();});
   video.addEventListener("error",()=>{failed=true;reset();status.textContent="Video unavailable; showing devotional image.";});
   new MutationObserver(sync).observe(gate,{attributes:true,attributeFilter:["class","hidden"]});
