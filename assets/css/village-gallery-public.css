@@ -1,0 +1,6 @@
+#galleryGrid{display:block}
+.public-gallery-album{background:#fffdf7;border:1px solid #ded8bc;border-radius:12px;padding:16px;margin:12px 0;color:#205840}
+.public-gallery-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.public-gallery-photos article{min-width:0;border:1px solid #ded8bc;border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.public-gallery-photos img,.public-gallery-photos video{display:block;width:100%;max-height:420px;object-fit:contain;margin:8px 0}
+.public-gallery-photos button{padding:8px;border:1px solid #205840;border-radius:6px;background:white;color:#205840}
