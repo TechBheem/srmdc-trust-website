@@ -14,7 +14,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  OR (p_bucket='village-records-private' AND m.storage_path=p_path
  AND p_path LIKE m.village_id::text||'/%'
  AND NOT EXISTS(SELECT 1 FROM public.village_documents d WHERE d.storage_path=p_path)))
- AND p_path ~* '\\.(png|jpe?g|webp|mp4|webm)$'
+ AND p_path ~* '[.](png|jpe?g|webp|mp4|webm)$'
  );
 $$;
 REVOKE ALL ON FUNCTION public.phase27f3_public_gallery_object(text,text) FROM PUBLIC;
