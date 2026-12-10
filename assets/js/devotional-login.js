@@ -14,14 +14,11 @@
   video.loop = true; video.muted = true; video.defaultMuted = true; video.playsInline = true;
   video.preload = "none"; video.volume = 0.5;
   video.setAttribute("aria-label","Lord Hanuman in meditation");
-  const heading = document.createElement("strong"); heading.textContent = "రామ్… రామ్… రామ్…";
-  const note = document.createElement("span"); note.className="srmdc-devotion-note"; note.textContent = "హనుమ ధ్యానం • Hanuma Dhyanam";
-  const controls = document.createElement("div"); controls.className="srmdc-devotion-controls";
-  const sound = document.createElement("button"); sound.type="button";
-  const motion = document.createElement("button"); motion.type="button";
-  const volume = document.createElement("input"); volume.type="range"; volume.min="0"; volume.max="1"; volume.step="0.05"; volume.value="0.5"; volume.setAttribute("aria-label","Chant volume");
-  const status = document.createElement("span"); status.setAttribute("role","status");
-  controls.append(sound,motion,volume); panel.append(video,heading,note,controls,status);
+  const sound = document.createElement("button");
+  sound.type="button"; sound.className="srmdc-clip-toggle";
+  sound.append(video); panel.append(sound);
+  const status = document.createElement("span");
+  status.className="srmdc-devotion-sr-only"; status.setAttribute("role","status"); panel.append(status);
   const content = document.createElement("div"); content.className="srmdc-login-content";
   while(card.firstChild) content.append(card.firstChild);
   card.append(panel,content); card.classList.add("srmdc-video-login");
@@ -30,11 +27,10 @@
   const gateOpen = () => !gate.closest("[hidden],.hidden") && gate.getClientRects().length > 0;
   const active = () => gateOpen() && !document.hidden && inView;
   function render(){
-    sound.textContent = audible ? "🔇 Mute chant" : "🔊 Enable chant";
+    sound.setAttribute("aria-label", audible ? "Stop devotional chant" : "Play devotional chant");
+    sound.title = audible ? "Stop chant" : "Play chant";
     sound.setAttribute("aria-pressed",String(audible));
-    motion.textContent = animate ? "Pause video" : "Play video";
-    motion.setAttribute("aria-pressed",String(animate));
-    sound.disabled = failed; motion.disabled = failed; volume.disabled = failed;
+    sound.disabled = failed;
   }
   function reset(){video.pause(); video.muted=true; audible=false; if(video.readyState) video.currentTime=0; render();}
   function sync(){
@@ -43,12 +39,10 @@
     if(!video.src) video.src=new URL("hanuma-dhyanam.mp4",base).href;
     video.muted=!audible;
     video.play().then(()=>{if(!active() || (!animate&&!audible))video.pause();}).catch(()=>{
-      if(audible){audible=false;video.muted=true;render();status.textContent="Tap Enable chant to retry sound.";}
+      if(audible){audible=false;video.muted=true;render();status.textContent="Tap the video to retry sound.";}
     });
   }
-  sound.addEventListener("click",()=>{audible=!audible;if(audible)animate=true;status.textContent="";render();sync();});
-  motion.addEventListener("click",()=>{animate=!animate;if(!animate){audible=false;video.muted=true;}render();sync();});
-  volume.addEventListener("input",()=>{video.volume=Number(volume.value);});
+  sound.addEventListener("click",()=>{audible=!audible;if(audible)animate=true; else if(reduced.matches)animate=false;status.textContent="";render();sync();});
   video.addEventListener("error",()=>{failed=true;reset();status.textContent="Video unavailable; showing devotional image.";});
   new MutationObserver(sync).observe(gate,{attributes:true,attributeFilter:["class","hidden"]});
   if(publicSite){
