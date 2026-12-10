@@ -1,0 +1,42 @@
+/* Phase 28B.2F: exclusively the two authentication views. */
+body:has(#loginView:not(.hidden)) {
+  background: linear-gradient(105deg,#142c23a6,#60401655),url("../images/srmdc_temple_background.png") center/cover fixed;
+}
+body:has(#loginView:not(.hidden)) .admin-shell {
+  min-height:100vh; display:grid; place-items:center; padding:24px 0;
+}
+#loginView:not(.hidden), #villageGate .gate-card {
+  box-sizing:border-box; width:min(100%,500px); margin:0 auto;
+  padding:clamp(22px,4vw,36px); background:#fffcf3f5;
+  border:1px solid #d6b76a; border-top:4px solid #b58a39;
+  border-radius:24px; box-shadow:0 20px 65px #18251c55;
+  text-align:center; color:#234336;
+}
+#villageGate {padding:20px 12px; min-height:100vh; box-sizing:border-box;}
+#loginView .login-family img,#villageGate .login-family img {
+  height:76px; width:auto; max-width:100%; object-fit:contain; display:block; margin:0 auto 8px;
+}
+#loginView .eyebrow {font-size:11px; line-height:1.55; letter-spacing:.05em; color:#855523;}
+#loginView h1,#villageGate .gate-card h1 {color:#8e2c25; font-size:clamp(30px,6vw,45px); line-height:1.25; margin:8px 0;}
+#loginView .muted,#villageGate .gate-description {font-size:14px; line-height:1.6; margin:8px auto 14px;}
+#villageGate .gate-title {font-size:18px; margin:6px 0;}
+#villageGate .gate-badge {font-size:11px; padding:5px 12px;}
+#loginView #loginForm,#villageGate #villagePinForm {display:grid; gap:7px; max-width:none; margin:14px 0 0; text-align:left;}
+#loginView form label,#villageGate #villagePinForm label {margin:9px 0 0; font-size:14px; color:#244437;}
+#loginView form input,#villageGate #villagePinForm input {box-sizing:border-box; min-width:0; width:100%; height:48px; padding:12px 14px; font:inherit; font-size:16px; letter-spacing:normal; text-align:left; border:1px solid #c7c8b5; border-radius:10px; background:#fff;}
+#loginView .login-password-field,#villageGate .login-password-field {position:relative; min-width:0;}
+#loginView .login-password-field input,#villageGate #villagePinForm .login-password-field input {padding-right:72px;}
+#loginView .login-password-toggle,#villageGate #villagePinForm .login-password-toggle {position:absolute; right:6px; top:6px; height:36px; width:auto; margin:0; padding:0 10px; border:1px solid #d5dfd3; border-radius:7px; background:#eff4ec; color:#20543c; font-size:12px; font-weight:700; cursor:pointer;}
+#loginView #loginButton,#villageGate #villagePinForm button[type=submit] {width:100%; margin:9px 0 0; padding:14px; min-height:48px; border:0; border-radius:10px; background:#20563e; color:#fff; font-weight:800; cursor:pointer;}
+#loginView #loginButton:hover,#villageGate #villagePinForm button[type=submit]:hover {background:#16412f;}
+#loginView .form-message:empty,#villageGate .pin-message:empty {display:none;}
+#loginView .login-recovery-link,#villageGate .login-recovery-link {display:block; margin:14px 0 0; padding:8px 4px; color:#20563e; font-weight:700; font-size:13px; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere;}
+#loginView .public-link {display:block; margin:8px 0 0; color:#655741; font-size:13px;}
+#villageGate .gate-card small {margin-top:7px;}
+.srmdc-chant {margin:13px 0 0; padding:10px 12px; border:1px solid #e9d7a8; border-radius:12px; background:#f6efdc; text-align:left; display:flex; align-items:center; flex-wrap:wrap; gap:8px;}
+.srmdc-chant-copy {flex:1 1 150px; min-width:0;}
+.srmdc-chant-copy strong {display:block; color:#895628; font-size:14px;}
+.srmdc-chant-copy span {display:block; color:#665a42; font-size:11px;}
+.srmdc-chant button {border:1px solid #a48a53; background:#fffaf0; color:#20563e; font:inherit; font-size:12px; font-weight:700; padding:8px 12px; border-radius:8px; cursor:pointer;}
+#loginView :focus-visible,#villageGate :focus-visible {outline:2px solid #a47724; outline-offset:3px;}
+@media(max-width:420px){#loginView:not(.hidden),#villageGate .gate-card{padding:20px 16px;border-radius:18px;} .srmdc-chant{padding:9px;} }

@@ -1,10 +1,10 @@
 (() => {
   "use strict";
   window.srmdcPasswordControls = (client, loginForm, passwordField, logoutButton) => {
-    const show = document.createElement("button"); show.type="button"; show.textContent="Show password"; show.style.margin="8px 0";
-    passwordField.after(show);
-    show.onclick=()=>{ const visible=passwordField.type==="password"; passwordField.type=visible?"text":"password"; show.textContent=visible?"Hide password":"Show password"; };
-    const forgot=document.createElement("a"); forgot.href="../account-recovery/"; forgot.textContent="Forgot password? / పాస్‌వర్డ్ మర్చిపోయారా?"; forgot.style.display="block";
+    const show = document.createElement("button"); show.type="button"; show.textContent="Show"; show.setAttribute("aria-label","Show password"); show.className="login-password-toggle"; show.setAttribute("aria-controls",passwordField.id); show.setAttribute("aria-pressed","false");
+    const field=document.createElement("div"); field.className="login-password-field"; passwordField.before(field); field.append(passwordField,show);
+    show.onclick=()=>{ const visible=passwordField.type==="password"; passwordField.type=visible?"text":"password"; show.textContent=visible?"Hide":"Show"; show.setAttribute("aria-pressed",String(visible)); show.setAttribute("aria-label",visible?"Hide password":"Show password"); };
+    const forgot=document.createElement("a"); forgot.href="../account-recovery/"; forgot.textContent="Forgot password? / పాస్‌వర్డ్ మర్చిపోయారా?"; forgot.className="login-recovery-link";
     loginForm.after(forgot);
     const change=document.createElement("button"); change.type="button"; change.textContent="Change password"; change.className=logoutButton.className; logoutButton.before(change);
     if(logoutButton.id==="villageLogout"){const bar=document.createElement("aside");bar.className="village-account-actions";logoutButton.before(bar);bar.append(change,logoutButton);}
