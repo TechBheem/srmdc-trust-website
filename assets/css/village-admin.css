@@ -2206,3 +2206,70 @@
 .vg-summary-grid small{color:#586960;font-size:.75rem}
 .vg-activity-list{display:grid;gap:8px;margin:12px 0}
 .vg-activity-list progress{width:100%;accent-color:#205840}
+
+/* Phase 28B2B – scoped notification controls */
+#vaNotifications{margin:16px 0;padding:12px 14px;border:1px solid #ded8c5;border-radius:12px;background:#fffdf8}
+#vaNotifications [hidden]{display:none!important}
+#vaNotifications .va-notification-bar,#vaNotifications .va-notification-settings{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#vaNotifications .va-notification-settings{margin:10px 0}
+#vaNotifications .va-notification-settings label{display:inline-flex;align-items:center;gap:6px;margin:0;width:auto;font-size:13px}
+#vaNotifications input[type=checkbox]{width:16px;height:16px;min-width:16px;margin:0;accent-color:#205840}
+#vaNotifications input[type=range]{width:110px;max-width:100%;padding:0;margin:0;accent-color:#205840}
+#vaNotifications button{border:1px solid #205840;background:#fff;color:#205840;border-radius:7px;padding:7px 11px;font-weight:600;cursor:pointer}
+#vaNotifications button:disabled{opacity:.45;cursor:not-allowed}
+#vaNoticeToggle{background:#205840!important;color:#fff!important}
+#vaNoticeCount{display:inline-block;min-width:1.5em;border-radius:20px;background:#fff;color:#205840;padding:2px 4px;text-align:center}
+#vaNoticeState,#vaNotifications .va-notification-note{font-size:12px;color:#52665e}
+#vaNoticeList{list-style:none;margin:8px 0 0;padding:0;max-height:360px;overflow:auto}
+#vaNoticeList li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #e8e0cf}
+#vaNoticeList li strong{flex:1;min-width:120px}#vaNoticeList small{font-size:12px;color:#52665e}
+#vaNoticeClearAll{border-color:#a34d35!important;color:#913c28!important}
+
+.vg-summary-grid .vg-source-card{display:grid;gap:6px;text-align:left;border:1px solid #ded8bc;border-radius:8px;padding:12px;background:#fffdf7;color:#205840;cursor:pointer;min-width:0;font:inherit}
+.vg-summary-grid .vg-source-card:hover{border-color:#205840;background:#f0f7ef}
+.vg-summary-grid .vg-source-card:focus-visible{outline:3px solid #b78128;outline-offset:2px}
+
+/* Phase 28B2E — administrative overview design, scoped to overview only. */
+#vaOverviewReport{--vg-green:#235840;--vg-muted:#52665b;--vg-line:#e3ddce;background:#fffdf8;border:1px solid var(--vg-line);border-radius:18px;padding:clamp(14px,2.6vw,26px);box-shadow:0 8px 30px #253c2810}
+#vaOverviewReport .vg-overview-heading{background:linear-gradient(115deg,#174a34,#30734f);color:white;border-radius:13px;padding:20px 22px;margin-bottom:18px}
+#vaOverviewReport .vg-overview-heading small{font-size:11px;font-weight:800;letter-spacing:.1em;color:#f4d994}
+#vaOverviewReport .vg-overview-heading h4{font-size:24px;line-height:1.2;margin:6px 0 4px;color:white}
+#vaOverviewReport .vg-overview-heading p{margin:0;color:#e7f2e9;font-size:13px}
+#vaOverviewReport .vg-period-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:#f6f4eb;padding:14px;border-radius:10px}
+#vaOverviewReport .vg-overview-status{font-size:12px;color:var(--vg-muted);line-height:1.5;margin:12px 0 18px}
+#vaOverviewReport .vg-summary-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin:0}
+#vaOverviewReport .vg-metric-group{min-width:0}
+#vaOverviewReport .vg-group-heading{margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--vg-line)}
+#vaOverviewReport .vg-group-heading h5{font-size:17px;color:var(--vg-green);margin:0 0 3px}
+#vaOverviewReport .vg-group-heading p{font-size:12px;color:var(--vg-muted);margin:0}
+#vaOverviewReport .vg-metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+#vaOverviewReport .vg-source-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;min-height:142px;padding:13px 15px 11px;border:1px solid var(--vg-line);border-top:3px solid #408362;border-radius:12px;background:white;color:var(--vg-green);box-shadow:0 3px 9px #20372608;transition:background .15s,border-color .15s,box-shadow .15s}
+#vaOverviewReport .vg-source-card:hover{background:#f2f8f1;border-color:#408362;box-shadow:0 5px 14px #234d3618}
+#vaOverviewReport .vg-source-card[data-category="Expenses"]{border-top-color:#af8250}
+#vaOverviewReport .vg-source-card[data-category="Temple Fund"]{border-top-color:#b99548}
+#vaOverviewReport .vg-source-card[data-category="Period"]{border-top-color:#56879c}
+#vaOverviewReport .vg-source-card[data-category="Pending tasks"]{border-top-color:#b77b3d}
+#vaOverviewReport .vg-card-category{font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:800;color:#617164}
+#vaOverviewReport .vg-card-label{font-size:14px;font-weight:650;line-height:1.3;color:#30463a}
+#vaOverviewReport .vg-card-value{font-size:clamp(19px,2vw,25px);line-height:1.2;font-weight:800;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#235840}
+#vaOverviewReport .vg-source-card[data-tone="negative"] .vg-card-value{color:#a12b28}
+#vaOverviewReport .vg-source-card[data-tone="attention"] .vg-card-value{color:#94601f}
+#vaOverviewReport .vg-card-basis{font-size:11px;line-height:1.35;color:var(--vg-muted)}
+#vaOverviewReport .vg-card-action{width:100%;margin-top:auto;padding-top:8px;border-top:1px solid #eae8df;font-size:12px;line-height:1.4;color:#235840;font-weight:700}
+#vaOverviewReport .vg-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:22px 0}
+#vaOverviewReport .vg-detail-section{min-width:0;background:#f8f7f0;border:1px solid var(--vg-line);border-radius:12px;padding:14px}
+#vaOverviewReport .vg-detail-section h4{font-size:16px;color:var(--vg-green);margin:0 0 12px}
+#vaOverviewReport .vg-detail-section article{background:white;border:1px solid var(--vg-line);border-radius:8px;margin:0 0 8px;padding:12px;gap:5px}
+#vaOverviewReport .vg-detail-section article:last-child{margin-bottom:0}
+#vaOverviewReport .vg-detail-section article strong{font-size:14px}
+#vaOverviewReport .vg-detail-section article p{font-size:12px;line-height:1.45;margin:0}
+#vaOverviewReport .vg-detail-section progress{height:9px;border:0;border-radius:8px;overflow:hidden;background:#e6eee4}
+#vgOverviewExports{border-top:1px solid var(--vg-line);padding-top:18px}
+#vgOverviewExports .vr-buttons{gap:8px}
+#vgOverviewExports .vr-buttons button{min-height:36px}
+[data-village-panel="overview"] .village-admin-summary button{border-top:3px solid #408362;box-shadow:0 4px 14px #243b2510;min-width:0}
+[data-village-panel="overview"] .village-admin-summary button:hover{background:#f3f8f2;border-color:#408362}
+[data-village-panel="overview"] .village-admin-summary strong{font-size:clamp(20px,2.3vw,29px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:760px){#vaOverviewReport .vg-period-controls{grid-template-columns:repeat(2,minmax(0,1fr))}#vaOverviewReport .vg-detail-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:440px){#vaOverviewReport .vg-metric-grid{grid-template-columns:minmax(0,1fr)}#vaOverviewReport .vg-overview-heading{padding:16px}#vaOverviewReport .vg-overview-heading h4{font-size:20px}}
+@media(prefers-reduced-motion:reduce){#vaOverviewReport .vg-source-card{transition:none}}

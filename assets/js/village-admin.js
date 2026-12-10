@@ -412,7 +412,7 @@
         (item) => String(item || "").toLowerCase().includes(search)
       );
       return nameMatches &&
-        (status ? row.calculated_status === status : !row.is_cancelled) &&
+        (status === "Outstanding" ? !row.is_cancelled && row.pending > 0 : status ? row.calculated_status === status : !row.is_cancelled) &&
         (!from || (row.commitment_date && row.commitment_date >= from)) &&
         (!to || (row.commitment_date && row.commitment_date <= to)) &&
         (min === "" || row.committed >= Number(min)) &&
@@ -7764,6 +7764,59 @@ const taxDonationType =
         await loadVillages();
       },
       getCurrentVillage: () => state.currentVillage,
+      async openOverviewSource(route,scope={}){
+        const vid=state.currentVillage?.id;if(!vid)return;
+        const routes={pledges:"donations",outstanding:"donations",payments:"donations",expenses:"expenses",paid:"expenses",unpaid:"expenses",ledger:"temple",activities:"activities",documents:"documents",events:"gallery",media:"gallery"};
+        const tab=routes[route];if(!tab)return;
+        openTab(tab,tab==="expenses"?"":undefined);
+        const jump=id=>{if(state.currentVillage?.id!==vid)return;const node=el(id);if(!node)return;const details=node.closest("details");if(details)details.open=true;node.scrollIntoView({block:"start",behavior:"smooth"});};
+        if(tab==="donations"){
+          await loadDonors();if(state.currentVillage?.id!==vid)return;
+          if(route==="payments"){const details=el("vrDonorPayments")?.closest("details");if(details)details.open=true;window.SRMDCDonorReports?.openPayments(scope);jump("vrDonorPayments");return;}
+          el("villageFilterReset")?.click();el("villageFilterStatus").value=route==="outstanding"?"Outstanding":"";
+          el("villageFilterFrom").value=scope.from||"";el("villageFilterTo").value=scope.to||"";
+          renderDonors(state.donorRows||[]);const filters=el("villageFilterStatus").closest("details");if(filters)filters.open=true;jump("villageFilterCount");
+        }else if(tab==="expenses"){
+          window.SRMDCExpensesAdmin?.openSource({...scope,status:route==="unpaid"?"unpaid":route==="paid"?"has_payment":""});jump("veRows");
+        }else if(tab==="temple"){
+          await loadTempleFund();if(state.currentVillage?.id!==vid)return;
+          const details=el("vrTempleTransactions")?.closest("details");if(details)details.open=true;window.SRMDCTempleReports?.openLedger();jump("vrTempleTransactions");
+        }else if(tab==="activities"){
+          el("vaActivityLive")?.click();el("vaActivitySearch").value="";el("vaActivityFilter").value="active";el("vaActivityFilter").dispatchEvent(new Event("change"));jump("vaActivityRows");
+        }else jump(route==="documents"?"vmDocuments":route==="events"?"vmEvents":"vmMedia");
+      },
+      async openAlertRecord(type,id){
+        const vid=state.currentVillage?.id;
+        if(!vid)return false;
+        const routes={
+          village_activities:["activities",()=>window.SRMDCActivitiesAdmin?.openRecord(id)],
+          village_expenses:["expenses",()=>window.SRMDCExpensesAdmin?.openRecord(id)],
+          village_non_monetary_donations:["donations",()=>window.SRMDCNonMonetary?.openRecord(id)],
+          village_gallery_media:["gallery",()=>window.SRMDCMediaAdmin?.openRecord("media",id)],
+          village_documents:["documents",()=>window.SRMDCMediaAdmin?.openRecord("documents",id)]
+        };
+        if(type==="village_commitments"||type==="village_commitment_payments"){
+          let target=id;
+          if(type==="village_commitment_payments"){
+            const {data,error}=await getClient().from(type).select("commitment_id").eq("id",id).eq("village_id",vid).maybeSingle();
+            if(error||!data)return false;target=data.commitment_id;
+          }
+          if(state.currentVillage?.id!==vid)return false;
+          openTab("donations");await loadDonors();
+          if(state.currentVillage?.id!==vid||!getDonorRowById(target))return false;
+          if(type==="village_commitment_payments")await openDonorHistory(target);else openDonationEdit(target);
+          return true;
+        }
+        const route=routes[type];if(!route)return false;
+        openTab(route[0]);
+        // openTab starts the module load; wait for its current record, not an arbitrary row.
+        for(let i=0;i<60;i++){
+          if(state.currentVillage?.id!==vid)return false;
+          if(route[1]())return true;
+          await new Promise(resolve=>setTimeout(resolve,100));
+        }
+        return false;
+      },
       templeReportSource: () => state.currentVillage && state.templeReportVillage === state.currentVillage.id ? {rows:state.templeAccounts||[],transactions:state.templeTransactions||[],available:calculateTempleAvailableCash(state.templeTransactions)} : null,
       donorReportSource: () => state.currentVillage && state.donorReportVillage === state.currentVillage.id ? {rows:state.donorRows,payments:state.donorPayments||[]} : null,
       refreshOverview: loadOverview,

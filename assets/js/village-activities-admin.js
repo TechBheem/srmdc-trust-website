@@ -210,7 +210,7 @@
   el("vaActivityCancel").addEventListener("click", close);
   el("vaActivitySearch").addEventListener("input", render);
   el("vaActivityFilter").addEventListener("change", render);
-  window.SRMDCActivitiesAdmin = {load};
+  window.SRMDCActivitiesAdmin = {load,openRecord(id){const r=rows.find(x=>x.id===id);if(!r||r.deleted_at||!ready||busy||current()!==villageId)return false;open(r);return true;}};
   controls();
   render();
 })();

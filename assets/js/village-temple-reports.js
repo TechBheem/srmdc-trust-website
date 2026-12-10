@@ -27,5 +27,5 @@
   ledger=engine.mount("vrTempleTransactions",{id:"temple-transactions",title:"Temple Fund Transaction Statement",cols:[{key:"name",label:"Account holder"},{key:"start",label:"Transaction date",type:"date"},{key:"category",label:"Transaction type",width:2},{key:"mode",label:"Payment mode"},money("amount","Amount (₹)"),money("cashIn","Cash in (₹)"),money("cashOut","Cash out (₹)")],categories:types,dateFilter:true,dateLabel:"Transaction date",filters:[search],resetIds:["vrTempleAccountSelect"]},refresh);
   const info=document.createElement("p");info.id="vrTempleReportInfo";el("vrTempleAccounts")?.prepend(info);
   const note=document.createElement("p");note.textContent="Transaction amounts are gross; cash in/out follow the existing ledger rules. Adjustments are excluded from cash movements. Filtered cash movement is not the available balance. Private notes, references and document links are excluded.";el("vrTempleTransactions")?.prepend(note);
-  selector?.addEventListener("change",refresh);window.SRMDCTempleReports={refresh};refresh();
+  selector?.addEventListener("change",refresh);window.SRMDCTempleReports={refresh,openLedger(){if(selector)selector.value="";ledger?.openSource();}};refresh();
 })();

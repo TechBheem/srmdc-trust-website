@@ -49,7 +49,7 @@
     }
     if(!groups.size){const td=breakdown.insertRow().insertCell();td.colSpan=4;td.textContent=ready?"No active expenses.":"Loading…";}
     const q=el("veSearch").value.trim().toLowerCase(), cat=el("veCategory").value, from=el("veFrom").value,to=el("veTo").value, status=el("veStatus").value;
-    let filtered=scoped.filter(r=>(r.status==="cancelled")===trash && (!cat||r.category===cat) && (!from||r.expense_date&&r.expense_date>=from) && (!to||r.expense_date&&r.expense_date<=to) && (trash||!status||r.status===status) && [r.purpose,r.paid_to,name(r.activity_id)].some(v=>String(v||"").toLowerCase().includes(q)));
+    let filtered=scoped.filter(r=>(r.status==="cancelled")===trash && (!cat||r.category===cat) && (!from||r.expense_date&&r.expense_date>=from) && (!to||r.expense_date&&r.expense_date<=to) && (trash||!status||(status==="unpaid"?cents(r.expense_amount)>cents(r.amount_paid):status==="has_payment"?cents(r.amount_paid)>0:r.status===status)) && [r.purpose,r.paid_to,name(r.activity_id)].some(v=>String(v||"").toLowerCase().includes(q)));
     if(report)filtered=report.filter(filtered,project);
     report?.update(filtered.map(project),ready&&!busy&&current()===village,trash,window.SRMDCVillageAdmin?.getCurrentVillage()?.name_telugu||window.SRMDCVillageAdmin?.getCurrentVillage()?.name||"");
     const body=el("veRows");body.replaceChildren();
@@ -122,5 +122,5 @@
   el("veNew").addEventListener("click",()=>open(null));el("veCancel").addEventListener("click",close);
   for(const id of ["veSearch","veCategory","veFrom","veTo","veStatus"])el(id).addEventListener("input",render);
   for(const [id,value] of [["veLive",false],["veTrash",true]])el(id).addEventListener("click",()=>{trash=value;el("veLive").setAttribute("aria-pressed",String(!value));el("veTrash").setAttribute("aria-pressed",String(value));render();});
-  window.SRMDCExpensesAdmin={load,selectActivity};controls();render();
+  window.SRMDCExpensesAdmin={load,selectActivity,openSource(scope={}){report?.openSource();for(const [id,v] of [["veFrom",scope.from],["veTo",scope.to],["veStatus",scope.status]])el(id).value=v||"";render();},openRecord(id){const r=rows.find(x=>x.id===id);if(!r||r.status==="cancelled"||!ready||busy||current()!==village)return false;open(r);return true;}};controls();render();
 })();

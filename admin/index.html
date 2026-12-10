@@ -17,12 +17,13 @@
 
   <link
     rel="stylesheet"
-    href="../assets/css/admin.css?v=receipt-print-20260924"
+    href="../assets/css/admin.css?v=20261210-phase28b2d"
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261210-phase27g"
+    href="../assets/css/village-admin.css?v=20261210-phase28b2e"
   >
+<script src="../assets/js/auth-recovery-route.js?v=20261210-phase28b2d"></script>
 </head>
 
 <body>
@@ -656,7 +657,8 @@
         <div class="va-notification-bar"><button id="vaNoticeToggle" type="button" aria-expanded="false">🔔 Admin alerts <span id="vaNoticeCount">—</span></button><span id="vaNoticeState" role="status">Waiting for village…</span></div>
         <div id="vaNoticePanel" hidden>
           <div class="va-notification-settings"><label><input type="checkbox" id="vaNoticeSound"> Jai Sri Ram sound (recorded voice)</label><label>Volume <input type="range" id="vaNoticeVolume" min="0" max="100" value="70"></label><button id="vaNoticeTest" type="button">Test sound</button><button id="vaNoticeRead" type="button">Mark displayed alerts read</button><button id="vaNoticeRefresh" type="button">Refresh</button></div>
-          <p class="va-notification-note">Alerts refresh while the village admin page is open. WhatsApp sharing is manual. Read status and sound preferences are stored in this browser.</p>
+          <div class="va-notification-settings va-notification-clear"><label><input type="checkbox" id="vaNoticeSelectAll" disabled> Select all displayed</label><button id="vaNoticeClearSelected" type="button" disabled>Clear selected</button><button id="vaNoticeClearAll" type="button" disabled>Clear all</button></div>
+          <p class="va-notification-note">Alerts refresh while this page is open. Clearing hides notifications for this account and village in this browser only. Records and audit history are retained; clearing does not complete an approval.</p>
           <ul id="vaNoticeList"></ul>
         </div>
       </section>
@@ -1637,6 +1639,7 @@
               <label>Status / స్థితి
                 <select id="villageFilterStatus">
                   <option value="">All active statuses</option>
+                  <option value="Outstanding">All outstanding (pending + partial)</option>
                   <option value="Pending">Pending</option>
                   <option value="Part Payment">Partially Received</option>
                   <option value="Received">Fully Received</option>
@@ -1827,7 +1830,7 @@
             <label>Search<input id="veSearch" type="search" placeholder="Purpose or vendor"></label>
             <label>Category<select id="veCategory"><option value="">All</option><option>Materials</option><option>Labour</option><option>Transport</option><option>Pooja</option><option>Food</option><option>Electrical</option><option>Water</option><option>Other</option></select></label>
             <label>From<input id="veFrom" type="date"></label><label>To<input id="veTo" type="date"></label>
-            <label>Status<select id="veStatus"><option value="">All</option><option value="pending">Pending</option><option value="part_paid">Partially paid</option><option value="paid">Paid</option></select></label>
+            <label>Status<select id="veStatus"><option value="">All</option><option value="unpaid">All unpaid (pending + partial)</option><option value="has_payment">Expenses with payments</option><option value="pending">Pending</option><option value="part_paid">Partially paid</option><option value="paid">Paid</option></select></label>
           </div>
           <div id="vrExpenses" class="vr-report"></div>
           <p id="veCount"></p>
@@ -2554,26 +2557,27 @@
   ></script>
 
     <script
-    src="../assets/js/vendor/qrcode.min.js?v=1.0.0"
+    src="../assets/js/vendor/qrcode.min.js?v=20261210-phase28b2d"
   ></script>
+<script src="../assets/js/account-password.js?v=20261210-phase28b2d"></script>
 <script
-    src="../assets/js/admin.js?v=encoding-cleanup-20260924"
+    src="../assets/js/admin.js?v=20261210-phase28b2d"
   ></script>
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261210-phase27g"
+    src="../assets/js/village-admin.js?v=20261210-phase28b2d"
   ></script>
-  <script src="../assets/js/village-admin-notifications.js?v=20261209-phase26c2"></script>
-  <script src="../assets/js/village-non-monetary.js?v=20261209-phase27c"></script>
-  <script src="../assets/js/village-report-engine.js?v=20261209-phase27f"></script>
-  <script src="../assets/js/village-overview-admin.js?v=20261210-phase27g"></script>
-  <script src="../assets/js/village-media-admin.js?v=20261210-phase27f4"></script>
-  <script src="../assets/js/village-temple-reports.js?v=20261209-phase27d"></script>
-  <script src="../assets/js/village-donor-reports.js?v=20261209-phase27c1"></script>
-  <script src="../assets/js/village-activities-admin.js?v=20261209-phase27ab1"></script>
-  <script src="../assets/js/village-expenses-admin.js?v=20261209-phase27ab1"></script>
-  <script src="../assets/js/village-expense-bill-assistant.js?v=20261207-phase24c2a"></script>
+  <script src="../assets/js/village-admin-notifications.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-report-engine.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-non-monetary.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-overview-admin.js?v=20261210-phase28b2e"></script>
+  <script src="../assets/js/village-media-admin.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-temple-reports.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-donor-reports.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-activities-admin.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-expenses-admin.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-expense-bill-assistant.js?v=20261210-phase28b2d"></script>
   <!-- ======================================================
        PHASE 3B3B - OFFLINE RECEIPT ENTRY
        PREVIEW ONLY - NO DATABASE WRITE
@@ -2932,7 +2936,7 @@
   </div>
 
   <script
-    src="../assets/js/offline-receipts-admin.js?v=20261003-phase19e1"
+    src="../assets/js/offline-receipts-admin.js?v=20261210-phase28b2d"
   ></script>
 
 <div

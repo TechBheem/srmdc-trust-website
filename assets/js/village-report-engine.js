@@ -187,7 +187,14 @@
       catch(e){status.textContent="Export failed. Please try again.";console.error(e);}finally{busy=false;buttons.querySelectorAll("button").forEach(b=>b.disabled=!snapshot?.rows.length);}
     }
     button("PDF",()=>action("pdf",false));button("PNG",()=>action("png",false));button("Share PDF / WhatsApp",()=>action("pdf",true));button("Share PNG / WhatsApp",()=>action("png",true));
-    return {filter,update};
+    return {filter,update,openSource(scope={}){
+      for(const input of [category,from,to,sort,...extras.map(x=>x.input)].filter(Boolean))input.value="";
+      direction.value="asc";
+      if(from)from.value=scope.from||"";
+      if(to)to.value=scope.to||"";
+      from?.setCustomValidity("");
+      shown=true;rerender();
+    }};
   }
   window.SRMDCReportEngine={mount,workbook,reportPages,packPages,zip};
 })();

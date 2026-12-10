@@ -98,5 +98,5 @@
     busy=true;renderAll();try{const {error}=await client().from(configs.media.table).update({public_approved:value}).eq("id",row.id).eq("village_id",village).eq("updated_at",row.updated_at).select("id").single();if(error)throw error;busy=false;await load(current()?.id);}catch(err){modules.media.status.textContent=err.message;}finally{busy=false;renderAll();}
   }
   async function openFile(row,download=true){const tab=window.open("about:blank","_blank");if(!tab)return;tab.opener=null;try{tab.location.replace(await fileUrl(row,download));}catch(err){tab.close();alert(err.message);}}
-  Object.entries(configs).forEach(([k,c])=>mount(k,c));window.SRMDCMediaAdmin={load};renderAll();
+  Object.entries(configs).forEach(([k,c])=>mount(k,c));window.SRMDCMediaAdmin={load,openRecord(kind,id){const r=data[kind]?.find(x=>x.id===id);if(!r||archived(kind,r)||!ready||busy||current()?.id!==village)return false;modules[kind].open(r);return true;}};renderAll();
 })();

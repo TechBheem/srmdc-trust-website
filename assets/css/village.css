@@ -3015,3 +3015,83 @@ body:not(.temple-table-freeze-enabled)
 :is(#publicNonMonetary,#publicOtherDonations) td:nth-child(2){width:39%}
 :is(#publicNonMonetary,#publicOtherDonations) td:last-child{color:#205b40;font-weight:600}
 @media(max-width:600px){:is(#publicNonMonetary,#publicOtherDonations) h3{font-size:16px}:is(#publicNonMonetary,#publicOtherDonations) th,:is(#publicNonMonetary,#publicOtherDonations) td{padding:8px;font-size:13px}}
+
+/* Phase 28B2: account actions occupy their own row on every screen. */
+.header-inner.village-brand-header .village-account-actions {
+  position: relative; display:flex; flex-wrap:wrap; justify-content:center;
+  align-items:center; gap:7px; width:100%; margin:8px auto 0; padding:0 8px;
+}
+.header-inner.village-brand-header .village-account-actions .logout-button {
+  position:static; margin:0; white-space:normal; min-height:32px;
+}
+.village-member-notices {max-width:100%; margin:8px auto; padding:10px; background:#fffdf5; color:#20533f; border:1px solid #d9cdb7; border-radius:9px;}
+.village-member-notices label {display:inline-flex; align-items:center; gap:6px; margin:5px;}
+.village-member-notices ul {list-style:none; padding:0; max-height:240px; overflow:auto;}
+.village-member-notices li {padding:6px; border-top:1px solid #e5dccb;}
+
+.header-inner.village-brand-header {flex-wrap:wrap;}
+.header-inner.village-brand-header .village-account-actions {flex-basis:100%; z-index:1;}
+
+.header-inner.village-brand-header .village-brand-family {bottom:auto; top:0;}
+.village-member-notices[hidden], .village-member-notices [hidden] {display:none !important;}
+
+/* Phase 28B2A — independent branding, account actions and notice controls. */
+.header-inner.village-brand-header {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr);
+  gap:12px; align-items:center; min-height:0; padding:12px 0 8px;
+}
+.header-inner.village-brand-header .village-brand-family {
+  position:static; grid-column:1; grid-row:1; width:100%; height:auto;
+}
+.header-inner.village-brand-header .village-brand-family img {
+  max-width:100%; max-height:145px; object-fit:contain;
+}
+.header-inner.village-brand-header > div:not(.village-brand-family) {
+  grid-column:2; grid-row:1; display:flex; flex-direction:column; align-items:center;
+  width:100%; min-width:0; margin:0; padding:0;
+}
+.header-inner.village-brand-header .village-kicker {
+  order:3; position:static; transform:none; width:auto; max-width:100%;
+  margin:4px 0 0; white-space:normal; line-height:1.4;
+}
+.header-inner.village-brand-header p::after {margin:5px auto 3px;}
+.header-inner.village-brand-header .village-account-actions {
+  grid-column:3; grid-row:1; align-self:start; justify-content:flex-end;
+  width:100%; margin:0; padding:0; gap:6px;
+}
+.header-inner.village-brand-header .village-account-actions .logout-button {
+  position:static; min-height:36px; padding:7px 10px; white-space:normal;
+}
+.village-member-notices {
+  box-sizing:border-box; width:min(950px,calc(100% - 32px));
+  max-width:100%; margin:0 auto 10px; padding:0;
+  background:transparent; border:0; text-align:right;
+}
+.village-member-notices button {
+  border:1px solid #267045; border-radius:9px; background:#fffdf5;
+  color:#20533f; padding:8px 12px; min-height:36px; font:inherit;
+  font-size:13px; font-weight:700; cursor:pointer; max-width:100%;
+}
+.village-member-notices > button {background:#20533f;color:#fff;}
+.village-member-notices > button span {
+  display:inline-block; min-width:1.5em; padding:2px 5px; border-radius:12px;
+  background:#fffdf5;color:#20533f; text-align:center; margin-left:5px;
+}
+.village-member-notices > div {
+  margin-top:6px; padding:10px; text-align:left; background:#fffdf5;
+  border:1px solid #d9cdb7; border-radius:10px; overflow-wrap:anywhere;
+}
+.village-member-notices input[type=range] {max-width:105px;}
+.village-member-notices button:focus-visible,.village-account-actions button:focus-visible {
+  outline:3px solid #b78128; outline-offset:2px;
+}
+@media(max-width:820px){
+  .header-inner.village-brand-header {grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:6px 10px;}
+  .header-inner.village-brand-header .village-account-actions {grid-column:1/-1;grid-row:2;justify-content:center;}
+}
+@media(max-width:520px){
+  .header-inner.village-brand-header {width:calc(100% - 20px);}
+  .header-inner.village-brand-header h1 {font-size:clamp(25px,7vw,34px);}
+  .header-inner.village-brand-header .village-kicker {font-size:10px;}
+  .village-member-notices {width:calc(100% - 18px);}
+}

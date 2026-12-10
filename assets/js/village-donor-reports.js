@@ -33,5 +33,5 @@
   payments=engine.mount("vrDonorPayments",{id:"donation-payments",title:"Donation Payment History",cols:[{key:"name",label:"Donor",width:2.9},{key:"residence",label:"Residence",width:1.35},{key:"start",label:"Payment date",type:"date"},{key:"amount",label:"Payment (₹)",type:"money",sum:true,compact:true,width:1.6}],dateFilter:true,dateLabel:"Payment date",filters:[search]},refresh);
   const note=document.createElement("p");note.textContent="Independent report filters. Land → Cash → Other; cash totals exclude non-monetary quantities. Received date means last recorded receipt. Use Payment history for actual date-wise collections. Recycle Bin records are excluded.";
   document.getElementById("vrDonorCombined")?.prepend(note);
-  window.SRMDCDonorReports={refresh};refresh();
+  window.SRMDCDonorReports={refresh,openPayments:scope=>payments?.openSource(scope)};refresh();
 })();
