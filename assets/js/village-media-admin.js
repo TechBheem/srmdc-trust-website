@@ -12,6 +12,20 @@
     media:{root:"vmMedia",table:"village_gallery_media",title:"Gallery media",file:true,fields:[["event_id","Gallery event","event"],["title","Title"],["caption","Caption","textarea"],["is_cover","Cover media","checkbox"]]}
   };
   const modules={};
+  const previews=new Map();
+  function legacyUrl(row){try{const u=new URL(row.media_url||row.file_url,location.origin);return u.protocol==="https:"&&u.origin===new URL(client().supabaseUrl).origin&&u.pathname.startsWith("/storage/v1/object/public/")?u.href:null;}catch{return null;}}
+  async function fileUrl(row,download=false){
+    if(!ready||current()?.id!==village||row.village_id!==village)throw Error("Village changed");
+    if(!row.storage_path){const url=legacyUrl(row);if(!url)throw Error("Legacy file requires administrator review");return url;}
+    if(!row.storage_path.startsWith(village+"/"))throw Error("Invalid file path");
+    const {data,error}=await client().storage.from(bucket).createSignedUrl(row.storage_path,60,download?{download:true}:undefined);
+    if(error)throw error; if(current()?.id!==row.village_id)throw Error("Village changed");return data.signedUrl;
+  }
+  const viewer=create("dialog");viewer.className="vm-viewer";const viewerBody=create("div");viewer.append(button("Close",()=>viewer.close()),viewerBody);viewer.addEventListener("close",()=>viewerBody.replaceChildren());document.body.append(viewer);
+  let viewSeq=0;
+  async function preview(row){if(/\.pdf(?:$|[?])/i.test(row.storage_path||row.file_url||"")){await openFile(row,false);return;}const token=++viewSeq;viewerBody.replaceChildren(create("p","Loading file…"));if(!viewer.open)viewer.showModal();try{const url=await fileUrl(row);if(!viewer.open||token!==viewSeq)return;const pdf=/\.pdf(?:$|[?])/i.test(row.storage_path||row.file_url||"");const node=create(pdf?"iframe":row.media_type==="video"?"video":"img");node.src=url;node.title=row.title||"File preview";if(pdf)node.setAttribute("sandbox","");if(node.tagName==="VIDEO")node.controls=true;if(node.tagName==="IMG")node.alt=row.title||"Gallery photo";viewerBody.replaceChildren(node);}catch(err){if(viewer.open&&token===viewSeq)viewerBody.replaceChildren(create("p",err.message));}}
+  const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting)continue;const img=entry.target;observer.unobserve(img);const row=previews.get(img);previews.delete(img);if(row)fileUrl(row).then(url=>{if(img.isConnected&&current()?.id===row.village_id)img.src=url;}).catch(()=>{img.alt="Preview unavailable";});}});
+
   function button(label,fn){const b=create("button",label);b.type="button";b.onclick=fn;return b;}
   function label(text,input){const l=create("label",text);l.append(input);return l;}
   const activityName=id=>activities.find(a=>a.id===id)?.name||"";
@@ -26,9 +40,9 @@
     const root=el(c.root),heading=create("h4",c.title),toolbar=create("div"),form=create("form"),fields=create("div"),status=create("p"),filters=create("div"),wrap=create("div"),table=create("table"),body=table.createTBody(),reportNode=create("div");
     form.hidden=true;form.className="va-activity-form";fields.className="va-activity-fields";toolbar.className="vr-buttons";filters.className="vr-controls";wrap.className="village-donor-table-wrap";table.className="village-donor-table";reportNode.className="vr-report";reportNode.id=c.root+"Report";status.setAttribute("role","status");
     const add=button("+ New "+(kind==="events"?"event":kind==="media"?"media":"document"),()=>open());const active=button("Active",()=>{m.trash=false;close();render(kind);}),trash=button("Recycle Bin",()=>{m.trash=true;close();render(kind);});toolbar.append(add,active,trash,button("Refresh",()=>load(current()?.id)));
-    for(const [key,text,type] of c.fields){const n=create(type==="activity"||type==="event"?"select":type==="textarea"?"textarea":"input");n.name=key;if(n.tagName==="INPUT")n.type=type||"text";if(key==="title"||key==="event_id")n.required=true;if(n.type==="text"||n.tagName==="TEXTAREA")n.maxLength=key==="description"||key==="caption"?2000:200;fields.append(label(text,n));}
+    for(const [key,text,type] of c.fields){const n=create(type==="activity"||type==="event"?"select":type==="textarea"?"textarea":"input");n.name=key;if(n.tagName==="INPUT")n.type=type||"text";if((key==="title"&&kind!=="media")||key==="event_id")n.required=true;if(n.type==="text"||n.tagName==="TEXTAREA")n.maxLength=key==="description"||key==="caption"?2000:200;fields.append(label(text,n));}
     const pub=create("input");pub.type="checkbox";pub.name="is_published";fields.append(label("Mark for future publication (files remain private in this phase)",pub));
-    if(c.file){const f=create("input");f.type="file";f.name="upload";f.accept=kind==="documents"?".pdf,.jpg,.jpeg,.png,.webp":".jpg,.jpeg,.png,.webp,.mp4,.webm";fields.append(label("Upload file (max 6 MB)",f));}
+    if(c.file){const f=create("input");f.type="file";f.name="upload";f.multiple=kind==="media";f.accept=kind==="documents"?".pdf,.jpg,.jpeg,.png,.webp":".jpg,.jpeg,.png,.webp,.mp4,.webm";fields.append(label(kind==="media"?"Upload up to 10 files (6 MB each; blank title uses filename)":"Upload file (max 6 MB)",f));}
     const save=create("button","Save");save.type="submit";form.append(fields,save,button("Cancel",close));
     const q=create("input");q.type="search";const cat=create("select");cat.append(new Option("All categories",""));filters.append(label("Search",q),label("Category",cat));q.oninput=()=>render(kind);cat.onchange=()=>render(kind);
     const cols=[{key:"name",label:"Title",width:2.5},{key:"category",label:"Category"},{key:"start",label:"Record date",type:"date"},{key:"activity",label:"Activity",width:2},{key:"description",label:"Description",width:3},{key:"visibility",label:"Visibility"}];
@@ -42,12 +56,17 @@
       for(const [key,,type] of c.fields){const n=field(form,key);if(type==="checkbox")n.checked=!!row?.[key];else n.value=row?.[key]??"";}pub.checked=!!row?.is_published;if(c.file){field(form,"upload").required=!row;field(form,"upload").disabled=!!row;}form.hidden=false;field(form,"title")?.focus();}
     m.close=close;m.open=open;
     form.onsubmit=async e=>{e.preventDefault();if(!ready||busy||current()?.id!==village)return;const row=m.editing,payload={village_id:village,is_published:pub.checked};for(const [key,,type] of c.fields){const n=field(form,key);payload[key]=type==="checkbox"?n.checked:n.value.trim()||null;}
-      if(!payload.title||kind==="media"&&!payload.event_id)return;
-      busy=true;renderAll();let uploaded=false;
-      try{if(c.file&&!row){const f=field(form,"upload").files[0],ext=mimeExt[f?.type];if(!f||!ext||f.size>6*1024*1024||f.size===0||kind==="documents"&&f.type.startsWith("video/")||kind==="media"&&f.type==="application/pdf")throw Error("Select an allowed file up to 6 MB.");
-        const path=village+"/"+crypto.randomUUID()+"."+ext;const result=await client().storage.from(bucket).upload(path,f,{contentType:f.type,upsert:false});if(result.error)throw result.error;uploaded=true;payload.storage_path=path;payload[kind==="documents"?"file_url":"media_url"]=path;if(kind==="media")payload.media_type=f.type.startsWith("video/")?"video":"photo";}
-        const t=client().from(c.table),id=village;const result=await (row?t.update(payload).eq("id",row.id).eq("village_id",id).eq("updated_at",row.updated_at):t.insert(payload)).select("id").single();if(result.error)throw result.error;close();busy=false;await load(id);
-      }catch(err){status.textContent="Save failed: "+err.message+(uploaded?" Uploaded file may need administrator cleanup.":"");}finally{busy=false;renderAll();}};
+      if((kind!=="media"&&!payload.title)||kind==="media"&&!payload.event_id)return;
+      const id=village;let saved=0,uploaded=false;
+      const files=c.file&&!row?[...field(form,"upload").files]:[null];
+      if(!files.length||files.length>10||files.some(f=>f&&(!mimeExt[f.type]||f.size>6*1024*1024||!f.size||kind==="documents"&&f.type.startsWith("video/")||kind==="media"&&f.type==="application/pdf"))){status.textContent="Select allowed files, maximum 10 files of 6 MB each.";return;}
+      busy=true;renderAll();save.disabled=true;
+      try{for(const f of files){if(current()?.id!==id)throw Error("Village changed");const item={...payload};uploaded=false;
+        if(f){const path=id+"/"+crypto.randomUUID()+"."+mimeExt[f.type];const result=await client().storage.from(bucket).upload(path,f,{contentType:f.type,upsert:false});if(result.error)throw Error("Upload: "+result.error.message);uploaded=true;item.storage_path=path;item[kind==="documents"?"file_url":"media_url"]=path;if(kind==="media"){item.media_type=f.type.startsWith("video/")?"video":"photo";item.title=(files.length>1||!item.title)?f.name.slice(0,200):item.title;item.is_cover=files.length===1&&item.is_cover;}}
+        const t=client().from(c.table);const result=await (row?t.update(item).eq("id",row.id).eq("village_id",id).eq("updated_at",row.updated_at):t.insert(item)).select("id").single();if(result.error)throw Error("Register: "+result.error.message);saved++;uploaded=false;
+      }close();busy=false;await load(current()?.id);status.textContent=saved+" record(s) saved.";
+      }catch(err){if(saved){close();busy=false;await load(current()?.id);}status.textContent=saved+" saved. "+err.message+(uploaded?" Uploaded file may need administrator cleanup.":"")+(saved?" Select only remaining files to retry.":"");}finally{busy=false;save.disabled=false;renderAll();}};
+
   }
   function render(kind){
     const m=modules[kind],c=configs[kind];if(!m)return;
@@ -57,16 +76,16 @@
     const q=m.q.value.trim().toLowerCase(),filtered=all.filter(r=>{const p=project(kind,r);return (!m.cat.value||p.category===m.cat.value)&&Object.values(p).some(v=>String(v??"").toLowerCase().includes(q));});
     const rows=m.report?m.report.filter(filtered,r=>project(kind,r)):filtered;
     m.report?.update(rows.map(r=>project(kind,r)),ready&&!busy&&current()?.id===village,m.trash,current()?.name_telugu||current()?.name||"");
-    m.body.replaceChildren();for(const row of rows){const tr=m.body.insertRow(),p=project(kind,row);for(const col of m.cols)tr.insertCell().textContent=col.type==="date"&&p[col.key]?String(p[col.key]).split("-").reverse().join("/"):(p[col.key]??"—");const td=tr.insertCell();const addAction=(text,fn)=>{const b=button(text,fn);b.disabled=busy||!ready||current()?.id!==village;td.append(b);};
+    for(const img of m.body.querySelectorAll("img")){observer.unobserve(img);previews.delete(img);}m.body.replaceChildren();for(const row of rows){const tr=m.body.insertRow(),p=project(kind,row);for(const col of m.cols)tr.insertCell().textContent=col.type==="date"&&p[col.key]?String(p[col.key]).split("-").reverse().join("/"):(p[col.key]??"—");if(kind==="media"&&!m.trash&&row.media_type==="photo"&&(row.storage_path||legacyUrl(row))){const img=create("img");img.alt="Photo";img.className="vm-thumb";tr.cells[0].prepend(img);previews.set(img,row);observer.observe(img);}const td=tr.insertCell();const addAction=(text,fn)=>{const b=button(text,fn);b.disabled=busy||!ready||current()?.id!==village;td.append(b);};
       if(m.trash){if(row.deleted_at)addAction("Restore",()=>change(kind,row,false));else td.textContent="Restore parent event first";}
-      else{addAction("Edit",()=>m.open(row));addAction("Delete",()=>change(kind,row,true));if(c.file&&row.storage_path)addAction("Download file",()=>openFile(row));}
+      else{addAction("Edit",()=>m.open(row));addAction("Delete",()=>change(kind,row,true));if(c.file&&(row.storage_path||legacyUrl(row))){addAction("View file",()=>preview(row));addAction("Download file",()=>openFile(row));}}
     }
   }
   function renderAll(){Object.keys(configs).forEach(render);}
   async function getAll(table,columns,id){const all=[];for(let offset=0;;offset+=500){const {data,error}=await client().from(table).select(columns).eq("village_id",id).order("id").range(offset,offset+499);if(error)throw error;all.push(...(data||[]));if(!data||data.length<500)return all;}}
-  async function load(id){if(busy)return;const token=++seq;if(village!==id){Object.values(modules).forEach(m=>{m.close();m.trash=false;});}village=id;ready=false;data={documents:[],events:[],media:[]};activities=[];renderAll();if(!id||!client())return;
+  async function load(id){if(busy)return;const token=++seq;if(village!==id){if(viewer.open)viewer.close();Object.values(modules).forEach(m=>{m.close();m.trash=false;});}village=id;ready=false;data={documents:[],events:[],media:[]};activities=[];renderAll();if(!id||!client())return;
     Object.values(modules).forEach(m=>m.status.textContent="Loading…");try{const [a,d,e,m]=await Promise.all([getAll("village_activities","id,name,name_telugu,deleted_at",id),getAll(configs.documents.table,"*",id),getAll(configs.events.table,"*",id),getAll(configs.media.table,"*",id)]);if(token!==seq||current()?.id!==id)return;activities=a;data={documents:d,events:e,media:m};ready=true;Object.values(modules).forEach(m=>m.status.textContent="Loaded. Files remain private.");}catch(err){if(token===seq)Object.values(modules).forEach(m=>m.status.textContent="Unable to load: "+err.message);}if(token===seq)renderAll();}
   async function change(kind,row,remove){if(!ready||busy||current()?.id!==village||!confirm(remove?"Move this record to the Recycle Bin? Files are retained.":"Restore this record?"))return;busy=true;renderAll();const id=village;try{const {error}=await client().from(configs[kind].table).update({deleted_at:remove?new Date().toISOString():null}).eq("id",row.id).eq("village_id",id).eq("updated_at",row.updated_at).select("id").single();if(error)throw error;busy=false;await load(id);}catch(err){modules[kind].status.textContent="Unable to change record: "+err.message;}finally{busy=false;renderAll();}}
-  async function openFile(row){if(!ready||current()?.id!==village||!row.storage_path?.startsWith(village+"/"))return;const tab=window.open("about:blank","_blank");if(!tab)return;tab.opener=null;try{const {data,error}=await client().storage.from(bucket).createSignedUrl(row.storage_path,60,{download:true});if(error||current()?.id!==village)throw error||Error("Village changed");tab.location.replace(data.signedUrl);}catch{tab.close();alert("Unable to open file.");}}
+  async function openFile(row,download=true){const tab=window.open("about:blank","_blank");if(!tab)return;tab.opener=null;try{tab.location.replace(await fileUrl(row,download));}catch(err){tab.close();alert(err.message);}}
   Object.entries(configs).forEach(([k,c])=>mount(k,c));window.SRMDCMediaAdmin={load};renderAll();
 })();

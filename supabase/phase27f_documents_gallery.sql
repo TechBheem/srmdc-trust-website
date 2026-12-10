@@ -33,10 +33,10 @@ DO $$ BEGIN IF EXISTS(SELECT 1 FROM storage.buckets WHERE id='village-records-pr
 -- No public read or overwrite/delete policy. Files persist for restoration.
 DROP POLICY IF EXISTS phase27f_storage_read ON storage.objects;
 CREATE POLICY phase27f_storage_read ON storage.objects FOR SELECT TO authenticated
-USING(bucket_id='village-records-private' AND EXISTS(SELECT 1 FROM public.villages v WHERE v.id::text=split_part(name,'/',1) AND public.is_village_admin(v.id)));
+USING(bucket_id='village-records-private' AND EXISTS(SELECT 1 FROM public.villages v WHERE v.id::text=split_part(storage.objects.name,'/',1) AND public.is_village_admin(v.id)));
 DROP POLICY IF EXISTS phase27f_storage_insert ON storage.objects;
 CREATE POLICY phase27f_storage_insert ON storage.objects FOR INSERT TO authenticated
-WITH CHECK(bucket_id='village-records-private' AND EXISTS(SELECT 1 FROM public.villages v WHERE v.id::text=split_part(name,'/',1) AND public.is_village_admin(v.id)));
+WITH CHECK(bucket_id='village-records-private' AND EXISTS(SELECT 1 FROM public.villages v WHERE v.id::text=split_part(storage.objects.name,'/',1) AND public.is_village_admin(v.id)));
 -- The previous broad table grants are narrowed for irreversible deletion.
 REVOKE DELETE ON public.village_documents,public.village_gallery_events,public.village_gallery_media FROM authenticated,anon;
 COMMIT;
