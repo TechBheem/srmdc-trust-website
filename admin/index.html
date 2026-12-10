@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261209-phase27f2"
+    href="../assets/css/village-admin.css?v=20261210-phase27g"
   >
 </head>
 
@@ -807,6 +807,7 @@
 
         </div>
 
+        <div id="vaOverviewReport" class="vr-report"></div>
         <div class="village-admin-module-grid">
 
           <button
@@ -2509,9 +2510,7 @@
           </div>
 
           <div class="village-admin-actions">
-            <button type="button">
-              Edit Village
-            </button>
+            <button type="button" id="vaSettingsRefresh">Refresh configuration</button>
           </div>
         </div>
 
@@ -2539,15 +2538,8 @@
 
         </div>
 
-        <div class="village-admin-placeholder">
-          <strong>Portal Appearance & Access</strong>
-          <p>
-            Entrance background, village title, subtitle,
-            PIN, gallery settings and Village Admin access
-            will be managed here.
-          </p>
-        </div>
-
+        <div id="vaSettingsReport" class="vr-report"></div>
+        <p>Portal access, PIN and financial defaults are intentionally not editable here. Existing administrator controls remain unchanged.</p>
       </section>
 
     </section>
@@ -2570,11 +2562,12 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261209-phase27f"
+    src="../assets/js/village-admin.js?v=20261210-phase27g"
   ></script>
   <script src="../assets/js/village-admin-notifications.js?v=20261209-phase26c2"></script>
   <script src="../assets/js/village-non-monetary.js?v=20261209-phase27c"></script>
   <script src="../assets/js/village-report-engine.js?v=20261209-phase27f"></script>
+  <script src="../assets/js/village-overview-admin.js?v=20261210-phase27g"></script>
   <script src="../assets/js/village-media-admin.js?v=20261210-phase27f4"></script>
   <script src="../assets/js/village-temple-reports.js?v=20261209-phase27d"></script>
   <script src="../assets/js/village-donor-reports.js?v=20261209-phase27c1"></script>

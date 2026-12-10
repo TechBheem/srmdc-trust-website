@@ -1,0 +1,49 @@
+(() => {
+ "use strict";
+ const root=document.getElementById("vaOverviewReport"),settingsRoot=document.getElementById("vaSettingsReport"),engine=window.SRMDCReportEngine;
+ if(!root||!settingsRoot||!engine)return;
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ const client=()=>window.srmdcSupabase, current=()=>window.SRMDCVillageAdmin?.getCurrentVillage();
+ const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n);
+ const cents=n=>Math.round(Number(n||0)*100),sum=(rows,key)=>rows.reduce((s,r)=>s+cents(r[key]),0)/100;
+ const date=s=>s?String(s).slice(0,10).split("-").reverse().join("/"):"—";
+ const button=(name,fn)=>{const b=el("button",name);b.type="button";b.onclick=fn;return b;};
+ const controls=el("div");controls.className="vr-controls";
+ const field=(name)=>{const l=el("label",name),n=el("input");n.type="date";l.append(n);controls.append(l);return n;};
+ const from=field("Period from"),to=field("Period to"),status=el("p"),cards=el("div"),activityBox=el("div"),reportRoot=el("div"),settingsStatus=el("p"),settingsReport=el("div");
+ status.setAttribute("role","status");cards.className="vg-summary-grid";activityBox.className="vg-activity-list";reportRoot.id="vgOverviewExports";settingsReport.id="vgSettingsExports";
+ controls.append(button("Refresh data",load),button("Clear dates",()=>{from.value=to.value="";render();}));
+ root.append(el("h4","Management overview"),controls,status,cards,activityBox,reportRoot);
+ settingsRoot.append(settingsStatus,settingsReport);
+ let seq=0,model=null,settings=null,villageId=null;
+ const cols=[{key:"category",label:"Category",width:1.4},{key:"name",label:"Metric",width:2.5},{key:"value",label:"Value",width:1.3},{key:"detail",label:"Basis",width:3}];
+ const overview=engine.mount(reportRoot.id,{id:"overview",title:"Village Management Overview",cols},render);
+ const configReport=engine.mount(settingsReport.id,{id:"settings",title:"Village Configuration Report",cols:[{key:"name",label:"Setting",width:2},{key:"value",label:"Value",width:3}]},renderSettings);
+ async function all(table,columns,id){let rows=[];for(let offset=0;;offset+=500){const {data,error}=await client().from(table).select(columns).eq("village_id",id).order("id").range(offset,offset+499);if(error)throw Error(table+": "+error.message);rows.push(...(data||[]));if(!data||data.length<500)return rows;}}
+ function renderSettings(){const v=current(),ok=!!v&&v.id===villageId&&!!settings;const records=ok?[{name:"Village",value:v.name_telugu||v.name},{name:"Portal title",value:v.portal_title||v.name},{name:"Village status",value:v.is_active?"Active":"Inactive"},{name:"Currency",value:settings.currency_code||"INR"},{name:"Default monthly interest rate",value:String(settings.interest_rate_monthly??"—")+"%"},{name:"Configuration updated",value:date(settings.updated_at)},{name:"Gallery",value:"Explicit public approval required"}]:[];configReport?.update(configReport.filter(records,r=>r),ok,false,v?.name_telugu||v?.name||"");}
+ function render(){const v=current(),ok=!!model&&v?.id===villageId;cards.replaceChildren();activityBox.replaceChildren();if(!ok||from.value&&to.value&&from.value>to.value){status.textContent=ok?"From date must not be after To date.":"Refresh to load overview.";overview?.update([],false,false,"");return;}
+ const {pledges,payments,expenses,temple,activities,docs,events,media}=model,range=(r,k)=>!from.value&&!to.value||!!r[k]&&(!from.value||r[k]>=from.value)&&(!to.value||r[k]<=to.value);
+ const live=pledges.filter(r=>!r.is_cancelled),ids=new Set(live.map(r=>r.id)),paid=payments.filter(r=>ids.has(r.commitment_id)),activeExpenses=expenses.filter(r=>r.status!=="cancelled");
+ const committed=sum(live,"committed_amount"),received=sum(paid,"amount"),expense=sum(activeExpenses,"expense_amount"),expensePaid=sum(activeExpenses,"amount_paid");
+ const incoming=new Set(["opening_balance","deposit","principal_repayment","interest_received","final_settlement"]),outgoing=new Set(["principal_given","expense"]);
+ const balance=sum(temple.filter(r=>incoming.has(r.transaction_type)),"amount")-sum(temple.filter(r=>outgoing.has(r.transaction_type)),"amount");
+ const period=from.value||to.value?date(from.value)+" – "+date(to.value):"All dates";
+ const rows=[];const add=(category,name,value,detail,currency=false)=>{const display=currency?money(value):String(value);rows.push({category,name,value:display,detail});const c=el("article");c.append(el("small",category+" · "+detail),el("span",name),el("strong",display));cards.append(c);};
+ add("Donations","Cash pledged",committed,"All active pledges",true);add("Donations","Cash received",received,"All active pledge payments",true);add("Donations","Outstanding cash",committed-received,"All active pledges",true);
+ add("Expenses","Recorded expense",expense,"All non-cancelled expenses",true);add("Expenses","Paid expense",expensePaid,"All non-cancelled expenses",true);add("Expenses","Expense due",expense-expensePaid,"All non-cancelled expenses",true);add("Temple Fund","Ledger cash balance",balance,"All dates; adjustments excluded",true);
+ add("Period","New pledges",sum(live.filter(r=>range(r,"commitment_date")),"committed_amount"),period,true);add("Period","Collections",sum(paid.filter(r=>range(r,"payment_date")),"amount"),period,true);add("Period","Recorded expenses",sum(activeExpenses.filter(r=>range(r,"expense_date")),"expense_amount"),period,true);
+ const byCommitment=new Map();for(const r of paid)byCommitment.set(r.commitment_id,(byCommitment.get(r.commitment_id)||0)+cents(r.amount));add("Pending tasks","Outstanding pledges",live.filter(r=>cents(r.committed_amount)>(byCommitment.get(r.id)||0)).length,"Current cash pledges");add("Pending tasks","Unpaid expenses",activeExpenses.filter(r=>cents(r.expense_amount)>cents(r.amount_paid)).length,"Current expense records");add("Activities","In progress",activities.filter(r=>!r.deleted_at&&r.status==="active").length,"Current status");add("Documents","Active documents",docs.filter(r=>!r.deleted_at).length,"Current records");const activeEvents=new Map(events.filter(r=>!r.deleted_at).map(r=>[r.id,r]));add("Gallery","Active events",activeEvents.size,"Current records");add("Gallery","Published media",media.filter(r=>!r.deleted_at&&r.is_published&&r.public_approved&&activeEvents.get(r.event_id)?.is_published).length,"Approved active media");
+ activityBox.append(el("h4","Activity progress — current snapshot"));for(const a of activities.filter(r=>!r.deleted_at&&r.status!=="cancelled")){const related=activeExpenses.filter(r=>r.activity_id===a.id),item=el("article"),progress=el("progress");progress.max=100;progress.value=Math.max(0,Math.min(100,Number(a.progress_percent)||0));item.append(el("strong",a.name_telugu||a.name),el("p",(a.status||"")+" · "+progress.value+"% · Budget "+(a.estimated_budget==null?"Not set":money(Number(a.estimated_budget)))+" · Expenses "+money(sum(related,"expense_amount"))),progress);activityBox.append(item);rows.push({category:"Activities",name:a.name_telugu||a.name,value:progress.value+"%",detail:"Budget "+(a.estimated_budget==null?"Not set":money(Number(a.estimated_budget)))+" · Expenses "+money(sum(related,"expense_amount"))});}
+ const recent=[...paid.map(r=>({date:r.payment_date,name:"Donation received",amount:r.amount})),...activeExpenses.map(r=>({date:r.expense_date,name:"Expense recorded",amount:r.expense_amount}))].filter(r=>r.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);activityBox.append(el("h4","Recent entries"));for(const r of recent){const item=el("article");item.append(el("strong",r.name),el("p",date(r.date)+" · "+money(Number(r.amount))));activityBox.append(item);rows.push({category:"Recent entries",name:r.name,value:money(Number(r.amount)),detail:date(r.date)});}
+ status.textContent="Current totals are all-date balances; period filters affect only new pledges, collections and recorded expenses. Non-cash donations excluded from cash totals.";
+ overview?.update(overview.filter(rows,r=>r),true,false,v.name_telugu||v.name);
+ }
+ async function load(){const v=current(),id=v?.id,token=++seq;model=null;settings=null;villageId=id;render();renderSettings();if(!id||!client())return;status.textContent="Loading overview…";settingsStatus.textContent="Loading settings…";
+ const specs=[["village_commitments","id,committed_amount,commitment_date,is_cancelled"],["village_commitment_payments","id,commitment_id,payment_date,amount"],["village_expenses","id,activity_id,expense_date,expense_amount,amount_paid,status"],["temple_fund_transactions","id,transaction_type,amount"],["village_activities","id,name,name_telugu,status,estimated_budget,progress_percent,deleted_at"],["village_documents","id,deleted_at"],["village_gallery_events","id,deleted_at,is_published"],["village_gallery_media","id,event_id,deleted_at,is_published,public_approved"]];
+ const result=await Promise.allSettled([Promise.all(specs.map(([t,c])=>all(t,c,id))),client().from("village_settings").select("currency_code,interest_rate_monthly,updated_at").eq("village_id",id).maybeSingle()]);
+ if(token!==seq||current()?.id!==id)return;
+ if(result[0].status==="fulfilled"){const [pledges,payments,expenses,temple,activities,docs,events,media]=result[0].value;model={pledges,payments,expenses,temple,activities,docs,events,media};render();}else status.textContent="Overview unavailable: "+result[0].reason.message;
+ if(result[1].status==="fulfilled"&&!result[1].value.error&&result[1].value.data){settings=result[1].value.data;settingsStatus.textContent="Configuration snapshot. Access and financial settings are not changed here.";renderSettings();}else settingsStatus.textContent="Settings unavailable.";
+ }
+ document.getElementById("vaSettingsRefresh")?.addEventListener("click",load);from.onchange=to.onchange=render;window.SRMDCOverviewAdmin={load};
+})();

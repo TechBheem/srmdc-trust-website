@@ -37,6 +37,7 @@
   }
 
   function openTab(name, expenseActivityId) {
+    if (name === "overview" || name === "settings") window.SRMDCOverviewAdmin?.load();
     if (name === "documents" || name === "gallery") window.SRMDCMediaAdmin?.load(state.currentVillage?.id);
     if (name === "donations") window.SRMDCNonMonetary?.load(state.currentVillage?.id);
     if (name === "expenses") window.SRMDCExpensesAdmin?.load(state.currentVillage?.id, expenseActivityId);
@@ -208,6 +209,7 @@
     await Promise.all([
       loadSettings(),
       loadOverview(),
+      window.SRMDCOverviewAdmin?.load(),
       loadDonors()
     ]);
   }
@@ -256,30 +258,28 @@
 
     const villageId = village.id;
 
-    const results = await Promise.all([
-      client
-        .from("village_commitments")
-        .select("committed_amount")
-        .eq("village_id", villageId)
-        .eq("is_cancelled", false),
-
-      client
-        .from("village_commitment_payments")
-        .select("amount")
-        .eq("village_id", villageId),
-
-      client
-        .from("village_expenses")
-        .select("amount_paid,status")
-        .eq("village_id", villageId)
-        .neq("status", "cancelled"),
-
-      client
-        .from("temple_fund_transactions")
-        .select("transaction_type,amount")
-        .eq("village_id", villageId)
+    async function all(table, columns, filter) {
+      const rows=[];
+      for(let offset=0;;offset+=500){
+        let q=client.from(table).select(columns).eq("village_id",villageId);
+        if(filter)q=filter(q);
+        const {data,error}=await q.order("id").range(offset,offset+499);
+        if(error)return {error};
+        rows.push(...(data||[]));
+        if(!data||data.length<500)return {data:rows};
+      }
+    }
+    const results=await Promise.all([
+      all("village_commitments","id,committed_amount",q=>q.eq("is_cancelled",false)),
+      all("village_commitment_payments","commitment_id,amount"),
+      all("village_expenses","amount_paid,status",q=>q.neq("status","cancelled")),
+      all("temple_fund_transactions","transaction_type,amount")
     ]);
-
+    if(state.currentVillage?.id!==villageId)return;
+    if(results.some(r=>r.error)){
+      for(const id of ["vaCommitted","vaReceived","vaExpenses","vaTempleFund"])setText(id,"Unavailable");
+      return;
+    }
     const commitments = results[0];
     const payments = results[1];
     const expenseRows = results[2];
@@ -301,8 +301,9 @@
         0
       );
 
+    const activeCommitmentIds=new Set((commitments.data||[]).map(r=>r.id));
     const received =
-      (payments.data || []).reduce(
+      (payments.data || []).filter(row=>activeCommitmentIds.has(row.commitment_id)).reduce(
         (sum, row) =>
           sum + Number(row.amount || 0),
         0
@@ -315,31 +316,7 @@
         0
       );
 
-    let templeBalance = 0;
-
-    (temple.data || []).forEach((row) => {
-      const amount = Number(row.amount || 0);
-
-      if (
-        [
-          "opening_balance",
-          "deposit",
-          "principal_repayment",
-          "interest_received"
-        ].includes(row.transaction_type)
-      ) {
-        templeBalance += amount;
-      }
-
-      if (
-        [
-          "principal_given",
-          "expense"
-        ].includes(row.transaction_type)
-      ) {
-        templeBalance -= amount;
-      }
-    });
+    const templeBalance = calculateTempleAvailableCash(temple.data);
 
     setText(
       "vaCommitted",
