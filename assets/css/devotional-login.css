@@ -40,3 +40,24 @@ body:has(#loginView:not(.hidden)) .admin-shell {
 .srmdc-chant button {border:1px solid #a48a53; background:#fffaf0; color:#20563e; font:inherit; font-size:12px; font-weight:700; padding:8px 12px; border-radius:8px; cursor:pointer;}
 #loginView :focus-visible,#villageGate :focus-visible {outline:2px solid #a47724; outline-offset:3px;}
 @media(max-width:420px){#loginView:not(.hidden),#villageGate .gate-card{padding:20px 16px;border-radius:18px;} .srmdc-chant{padding:9px;} }
+
+/* Phase 28B.2F.1: devotional video only within login panels. */
+#loginView.srmdc-video-login:not(.hidden),#villageGate .gate-card.srmdc-video-login,#srmdcLoginPanel.srmdc-video-login:not([hidden]){
+  width:min(100%,1040px); display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:center; gap:clamp(16px,3vw,32px); margin-inline:auto;
+}
+#srmdcLoginPanel.srmdc-video-login[hidden]{display:none!important}
+#srmdcGuestAccount:has(.srmdc-video-login){max-width:1040px}
+.srmdc-video-login .srmdc-login-content{min-width:0}
+.srmdc-devotion{min-width:0; display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px; border:1px solid #d6b76a; border-radius:16px; background:#392719; color:#fff6dc; text-align:center}
+.srmdc-devotion video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#21160e;border-radius:10px}
+.srmdc-devotion strong{font-size:clamp(20px,3vw,30px);color:#f7d88b;line-height:1.4}
+.srmdc-devotion-note{font-size:13px;color:#fff1d0}
+.srmdc-devotion-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;width:100%}
+.srmdc-devotion-controls button{font:inherit;font-size:12px;color:#fff6dc;background:#5b432d;border:1px solid #b48b50;border-radius:8px;padding:8px 10px;cursor:pointer;width:auto}
+.srmdc-devotion-controls input[type=range]{width:100px;max-width:100%;padding:0;accent-color:#e7b95c}
+.srmdc-devotion [role=status]{font-size:12px}
+.srmdc-devotion [role=status]:empty{display:none}
+.srmdc-devotion button:focus-visible,.srmdc-devotion input:focus-visible{outline:2px solid #f7d88b;outline-offset:3px}
+@media(max-width:760px){#loginView.srmdc-video-login:not(.hidden),#villageGate .gate-card.srmdc-video-login,#srmdcLoginPanel.srmdc-video-login:not([hidden]){grid-template-columns:minmax(0,1fr);width:min(100%,520px)}}
+#srmdcLoginPanel .srmdc-devotion-controls input[type=range]{min-height:0;border:0;background:transparent}
+#srmdcLoginPanel .srmdc-devotion-controls button{min-height:36px}
