@@ -140,3 +140,17 @@ body:has(#loginView:not(.hidden)) .admin-shell {
   #villageGate .srmdc-video-login h1{font-size:clamp(26px,3vw,40px)}
   #loginView.srmdc-video-login .login-family img,#villageGate .srmdc-video-login .login-family img{height:60px}
 }
+
+/* 28B.2F.5: preserve the complete devotional frame at every aspect ratio. */
+@media(min-width:900px){
+  .srmdc-video-login .srmdc-devotion .srmdc-clip-toggle{
+    background:#302014 url("../video/hanuma-dhyanam.jpg") center/cover no-repeat;
+  }
+  .srmdc-video-login .srmdc-devotion .srmdc-clip-toggle::before{
+    content:"";position:absolute;inset:0;background:#21160e55;
+    backdrop-filter:blur(18px);pointer-events:none;
+  }
+  .srmdc-video-login .srmdc-devotion .srmdc-clip-toggle video{
+    object-fit:contain;object-position:left center;background:transparent;
+  }
+}
