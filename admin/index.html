@@ -760,15 +760,32 @@
             <h3>Overview</h3>
           </div>
 
-          <a
-            class="village-admin-primary"
-            href="../village/"
-            target="_blank"
-            rel="noopener"
-          >
-            Open Village Portal
-          </a>
+          <div class="village-admin-actions">
+            <a
+              class="village-admin-primary"
+              href="../village/"
+              target="_blank"
+              rel="noopener"
+            >
+              Open Village Portal
+            </a>
+            <button type="button" id="villageSharePortal">Share village portal</button>
+          </div>
         </div>
+
+        <dialog id="villagePortalShareDialog" class="village-payment-request" aria-labelledby="villagePortalShareTitle">
+          <div class="village-payment-request-heading">
+            <h2 id="villagePortalShareTitle">Share village portal</h2>
+            <form method="dialog"><button type="submit">Close</button></form>
+          </div>
+          <p><label for="villagePortalShareMessage">Message to share</label></p>
+          <textarea id="villagePortalShareMessage" rows="11" autofocus style="width: 100%; box-sizing: border-box; resize: vertical;"></textarea>
+          <div class="village-payment-request-actions">
+            <button type="button" id="villagePortalShareCopy">Copy message</button>
+            <button type="button" id="villagePortalShareSend">Share</button>
+          </div>
+          <p id="villagePortalShareStatus" role="status"></p>
+        </dialog>
 
         <div class="village-admin-summary">
 
@@ -2598,7 +2615,7 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261212-payment-requests"
+    src="../assets/js/village-admin.js?v=20261212-portal-share"
   ></script>
   <script src="../assets/js/village-payment-requests.js?v=20261212-payment-requests-name"></script>
   <script src="../assets/js/village-admin-notifications.js?v=20261210-phase28b2d"></script>
@@ -3266,6 +3283,6 @@
       </div>
 
 <script src="../assets/js/devotional-login.js?v=20261210-phase28b2f5"></script>
-<script src="../assets/js/village-members-admin.js?v=20261212-users-roles-table"></script>
+<script src="../assets/js/village-members-admin.js?v=20261212-bulk-membership"></script>
 </body>
 </html>

@@ -2574,7 +2574,71 @@ async function openTaxReportingPanel(
       setPaymentSaveState(false);
     }
   }
+  function bindVillagePortalShare() {
+    const trigger = el("villageSharePortal");
+    if (!trigger) return;
+
+    const dialog = el("villagePortalShareDialog");
+    const message = el("villagePortalShareMessage");
+    const status = el("villagePortalShareStatus");
+    const copy = el("villagePortalShareCopy");
+    const share = el("villagePortalShareSend");
+
+    const updateActions = () => {
+      copy.disabled = share.disabled = !message.value.trim();
+    };
+
+    trigger.addEventListener("click", () => {
+      const village = state.currentVillage;
+      const name = village?.portal_title || village?.name_telugu || village?.name || "మన బోడబండ";
+      message.value = [
+        `🙏 *${name} గ్రామ పోర్టల్‌కు స్వాగతం!*`,
+        "",
+        "గ్రామ కార్యక్రమాలు, శ్రీ రామ మందిర నిర్మాణానికి సంబంధించిన విరాళాలు, ఆలయ నిధి సమాచారం, పత్రాలు మరియు ఫోటోలు ఒకేచోట చూడవచ్చు.",
+        "",
+        "🔗 గ్రామ పోర్టల్",
+        "https://srmdctrust.org/village/",
+        "",
+        "ఇప్పటికే ప్రవేశ అనుమతి ఉన్నవారు మీ ఇమెయిల్‌తో లాగిన్ అవ్వండి. కొత్తగా చేరాలనుకునేవారు మీ పేరు, ఇమెయిల్ చిరునామాను ట్రస్ట్ అడ్మిన్‌కు వ్యక్తిగత సందేశంగా పంపండి. వివరాలు పరిశీలించిన తర్వాత మీ ఇమెయిల్‌కు ఆహ్వానం పంపుతాము.",
+        "",
+        "శ్రీ రామ మందిర దేవస్థాన చారిటబుల్ ట్రస్ట్, బోడబండ"
+      ].join("\n");
+      status.textContent = "";
+      updateActions();
+      dialog.showModal();
+    });
+    message.addEventListener("input", () => {
+      status.textContent = "";
+      updateActions();
+    });
+
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(message.value.trim());
+        status.textContent = "Message copied.";
+      } catch {
+        message.focus();
+        message.select();
+        status.textContent = "Press Ctrl+C or use your device’s Copy command.";
+      }
+    });
+    share.addEventListener("click", async () => {
+      const text = message.value.trim();
+      if (!text) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({ text });
+        } catch (error) {
+          if (error.name !== "AbortError") status.textContent = "Sharing unavailable. Use Copy message and paste it in WhatsApp.";
+        }
+        return;
+      }
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    });
+  }
+
   function bindVillageAdminEvents() {
+    bindVillagePortalShare();
     document.querySelectorAll(".village-register-tabs").forEach((tabList) => {
       tabList.addEventListener("click", (event) => {
         selectRegisterView(event.target.closest('[role="tab"]'));
