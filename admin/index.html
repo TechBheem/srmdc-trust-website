@@ -21,7 +21,7 @@
   >
   <link
     rel="stylesheet"
-    href="../assets/css/village-admin.css?v=20261210-phase28b2e"
+    href="../assets/css/village-admin.css?v=20261212-payment-requests"
   >
 <script src="../assets/js/auth-recovery-route.js?v=20261210-phase28b2d"></script>
 <link rel="stylesheet" href="../assets/css/devotional-login.css?v=20261210-phase28b2f5">
@@ -974,6 +974,12 @@
         </div>
 
 
+        <div id="villageDonationTabs" class="village-register-tabs" role="tablist" aria-label="Donation registers">
+          <button type="button" id="villageCommitmentsTab" role="tab" aria-selected="true" aria-controls="villageCommitmentsView">Commitments</button>
+          <button type="button" id="villagePaymentsTab" role="tab" aria-selected="false" aria-controls="villagePaymentsView" tabindex="-1">Payments</button>
+          <button type="button" id="villageNonMonetaryTab" role="tab" aria-selected="false" aria-controls="vnRegister" tabindex="-1">Non-monetary</button>
+        </div>
+
           <!-- PHASE 1D-1C2 - RECORD PAYMENT FORM -->
           <section
             id="villagePaymentFormPanel"
@@ -1572,6 +1578,7 @@
             </form>
 
           </section>
+        <section id="villageCommitmentsView" role="tabpanel" aria-labelledby="villageCommitmentsTab" tabindex="0">
         <div
           class="village-donor-summary"
           id="villageDonorSummary"
@@ -1665,7 +1672,6 @@
             <button id="villageFilterReset" class="secondary-button" type="button">Reset filters</button>
           </details>
           <div id="vrDonorCombined" class="vr-report"></div>
-          <details class="vr-report"><summary>Payment history / collection report</summary><div id="vrDonorPayments"></div></details>
           <div class="village-donor-filter-count" id="villageFilterCount" role="status" aria-live="polite"></div>
 
           <div
@@ -1753,7 +1759,13 @@
           &#x0C28;&#x0C2E;&#x0C4B;&#x0C26;&#x0C41; &#x0C1A;&#x0C47;&#x0C38;&#x0C3F;&#x0C28; &#x0C1A;&#x0C46;&#x0C32;&#x0C4D;&#x0C32;&#x0C3F;&#x0C02;&#x0C2A;&#x0C41;&#x0C32;&#x0C41; &#x0C2E;&#x0C3E;&#x0C24;&#x0C4D;&#x0C30;&#x0C2E;&#x0C47; &#x0C05;&#x0C02;&#x0C26;&#x0C3F;&#x0C28; &#x0C2E;&#x0C4A;&#x0C24;&#x0C4D;&#x0C24;&#x0C02;&#x0C32;&#x0C4B; &#x0C15;&#x0C32;&#x0C41;&#x0C38;&#x0C4D;&#x0C24;&#x0C3E;&#x0C2F;&#x0C3F;.
         </p>
 
-        <section id="vnRegister" class="vn-register">
+        </section>
+
+        <section id="villagePaymentsView" class="village-donor-register-card" role="tabpanel" aria-labelledby="villagePaymentsTab" tabindex="0" hidden>
+          <div id="vrDonorPayments" class="vr-report"></div>
+        </section>
+
+        <section id="vnRegister" class="vn-register" role="tabpanel" aria-labelledby="villageNonMonetaryTab" tabindex="0" hidden>
           <div class="vn-heading"><div><p>NON-MONETARY CONTRIBUTIONS</p><h3>భూమి మరియు ఇతర విరాళాలు</h3><span>Land, materials and services — separate from monetary totals.</span></div><button type="button" id="vnNew" disabled>+ New Donation</button></div>
           <div class="vn-metrics"><div>Active donations<strong id="vnCount">—</strong></div><div>Land donations<strong id="vnLandCount">—</strong></div><div>Fully received<strong id="vnReceivedCount">—</strong></div></div>
           <p id="vnMessage" role="status" aria-live="polite"></p>
@@ -1787,14 +1799,22 @@
         class="village-admin-panel"
         data-village-panel="expenses"
       >
-        <div class="village-admin-toolbar"><div><p class="village-admin-kicker">VILLAGE FINANCE</p><h3>కార్యక్రమ ఖర్చులు</h3></div><div class="village-admin-actions"><button id="veNew" type="button" disabled>+ New Expense</button></div></div>
+        <div class="village-admin-toolbar"><div><p class="village-admin-kicker">VILLAGE FINANCE</p><h3>కార్యక్రమ ఖర్చులు</h3></div></div>
         <div class="va-activity-card ve-card">
           <label>Activity<select id="veActivity"><option value="">All activities</option></select></label>
-          <div class="ve-summary"><div>Expense total<strong id="veTotal">—</strong></div><div>Paid<strong id="vePaid">—</strong></div><div>Outstanding<strong id="veDue">—</strong></div></div>
-          <div class="ve-summary"><div>Estimated budget<strong id="veBudget">—</strong></div><div>Remaining budget<strong id="veRemaining">—</strong></div><div>Budget utilization<strong id="veUtilization">—</strong></div></div>
-          <details class="ve-category-breakdown"><summary>Category-wise expense summary</summary><div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Category</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody id="veBreakdown"></tbody></table></div></details>
           <p id="veMessage" role="status" aria-live="polite"></p>
         </div>
+        <div class="village-register-tabs" role="tablist" aria-label="Expense views">
+          <button type="button" id="veRegisterTab" role="tab" aria-selected="true" aria-controls="veRegisterView">Expense register</button>
+          <button type="button" id="veSummaryTab" role="tab" aria-selected="false" aria-controls="veSummaryView" tabindex="-1">Budget &amp; categories</button>
+        </div>
+        <section id="veSummaryView" class="va-activity-card ve-card" role="tabpanel" aria-labelledby="veSummaryTab" tabindex="0" hidden>
+          <div class="ve-summary"><div>Expense total<strong id="veTotal">—</strong></div><div>Paid<strong id="vePaid">—</strong></div><div>Outstanding<strong id="veDue">—</strong></div></div>
+          <div class="ve-summary"><div>Estimated budget<strong id="veBudget">—</strong></div><div>Remaining budget<strong id="veRemaining">—</strong></div><div>Budget utilization<strong id="veUtilization">—</strong></div></div>
+          <h4>Category-wise expense summary</h4><div class="village-donor-table-wrap"><table class="village-donor-table"><thead><tr><th>Category</th><th>Total</th><th>Paid</th><th>Due</th></tr></thead><tbody id="veBreakdown"></tbody></table></div>
+        </section>
+        <section id="veRegisterView" role="tabpanel" aria-labelledby="veRegisterTab" tabindex="0">
+          <div class="village-admin-actions"><button id="veNew" type="button" disabled>+ New Expense</button></div>
         <form id="veForm" class="va-activity-card va-activity-form" hidden>
           <h4 id="veTitle">New Expense</h4>
           <section class="ve-assist" aria-label="Bill entry assistant">
@@ -1837,6 +1857,7 @@
           <p id="veCount"></p>
           <div class="village-donor-table-wrap"><table class="village-donor-table ve-table"><thead><tr><th>Activity</th><th>Date</th><th>Purpose</th><th>Category</th><th>Vendor</th><th>Expense</th><th>Paid</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead><tbody id="veRows"></tbody></table></div>
         </div>
+        </section>
       </section>
       <!-- TEMPLE FUND -->
       <!-- PHASE 1E-1 TEMPLE FUND REGISTER -->
@@ -1929,7 +1950,11 @@
           </article>
         </div>
 
-        <div class="village-admin-table-card">
+        <div class="village-register-tabs" role="tablist" aria-label="Temple Fund views">
+          <button type="button" id="villageTempleAccountsTab" role="tab" aria-selected="true" aria-controls="villageTempleAccountsView">Accounts</button>
+          <button type="button" id="villageTempleLedgerTab" role="tab" aria-selected="false" aria-controls="villageTempleLedgerView" tabindex="-1">Transactions</button>
+        </div>
+        <div id="villageTempleAccountsView" class="village-admin-table-card" role="tabpanel" aria-labelledby="villageTempleAccountsTab" tabindex="0">
           <div class="village-admin-table-heading">
             <div>
               <strong>Temple Fund Accounts</strong>
@@ -1940,7 +1965,6 @@
           </div>
 
           <div id="vrTempleAccounts" class="vr-report"></div>
-          <details class="vr-report"><summary>Temple Fund transaction statement</summary><label>Account <select id="vrTempleAccountSelect"><option value="">All accounts / fund entries</option></select></label><div id="vrTempleTransactions"></div></details>
           <div class="village-temple-top-scroll" aria-hidden="true">
             <div class="village-temple-top-scroll-spacer"></div>
           </div>
@@ -1987,7 +2011,14 @@
             </table>
           </div>
         </div>
-            </section>
+
+        <section id="villageTempleLedgerView" class="village-admin-table-card" role="tabpanel" aria-labelledby="villageTempleLedgerTab" tabindex="0" hidden>
+          <div class="vr-report">
+            <label>Account <select id="vrTempleAccountSelect"><option value="">All accounts / fund entries</option></select></label>
+            <div id="vrTempleTransactions"></div>
+          </div>
+        </section>
+      </section>
 
 
       <!-- PHASE 1E-3A TEMPLE PAYMENT FORM -->
@@ -2562,13 +2593,14 @@
   ></script>
 <script src="../assets/js/account-password.js?v=20261210-phase28b2f"></script>
 <script
-    src="../assets/js/admin.js?v=20261210-phase28b2d"
+    src="../assets/js/admin.js?v=20261211-phase28c1a"
   ></script>
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261210-phase28b2d"
+    src="../assets/js/village-admin.js?v=20261212-payment-requests"
   ></script>
+  <script src="../assets/js/village-payment-requests.js?v=20261212-payment-requests-name"></script>
   <script src="../assets/js/village-admin-notifications.js?v=20261210-phase28b2d"></script>
   <script src="../assets/js/village-report-engine.js?v=20261210-phase28b2d"></script>
   <script src="../assets/js/village-non-monetary.js?v=20261210-phase28b2d"></script>
@@ -3234,5 +3266,6 @@
       </div>
 
 <script src="../assets/js/devotional-login.js?v=20261210-phase28b2f5"></script>
+<script src="../assets/js/village-members-admin.js?v=20261212-users-roles-table"></script>
 </body>
 </html>

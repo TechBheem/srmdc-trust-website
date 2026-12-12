@@ -36,6 +36,18 @@
     node.classList.toggle("hidden", !text);
   }
 
+  function selectRegisterView(tab) {
+    const tabList = tab?.closest(".village-register-tabs");
+    if (!tabList) return;
+
+    tabList.querySelectorAll('[role="tab"]').forEach((button) => {
+      const selected = button === tab;
+      button.setAttribute("aria-selected", String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      el(button.getAttribute("aria-controls")).hidden = !selected;
+    });
+  }
+
   function openTab(name, expenseActivityId) {
     if (name === "overview" || name === "settings") window.SRMDCOverviewAdmin?.load();
     if (name === "documents" || name === "gallery") window.SRMDCMediaAdmin?.load(state.currentVillage?.id);
@@ -429,6 +441,37 @@
     return { filtered, invalid, search, status, from, to, min, max, sort };
   }
 
+  function preparePaymentRequest(type, id) {
+    const requests = window.SRMDCPaymentRequests;
+    const villageId = state.currentVillage?.id;
+    if (!requests || !villageId) return;
+
+    const date = requests.today();
+    if (type === "donation") {
+      if (state.donorReportVillage !== villageId) return;
+      const row = getDonorRowById(id);
+      if (!row || row.is_cancelled || !(row.pending > 0)) return;
+      requests.open({
+        type, date, id, name: row.donor_name,
+        amounts: [row.committed, row.received, row.pending]
+      });
+      return;
+    }
+
+    if (state.templeReportVillage !== villageId) return;
+    const account = findTempleAccount(id);
+    if (!account || !account.taken_date || account.taken_date > date || account.isFinalSettled) return;
+    const transactions = account.transactions.filter(tx => !tx.transaction_date || tx.transaction_date <= date);
+    const [row] = buildTempleAccountRows([account], transactions, date);
+    const interestDue = Math.max(0, row.calculatedInterest - row.interestReceived);
+    const totalDue = row.principalOutstanding + interestDue;
+    if (!(totalDue > 0)) return;
+    requests.open({
+      type, date, id, name: row.person_name,
+      amounts: [row.principalOutstanding, interestDue, totalDue]
+    });
+  }
+
   function renderDonors(rows) {
     const body = el("villageDonorTableBody");
 
@@ -536,6 +579,8 @@
                   History
                 </button>
 
+                ${!row.is_cancelled && row.pending > 0 ? `<button type="button" class="secondary-button"
+                  data-donor-request="${escapeVillageHtml(row.id)}">Prepare payment request</button>` : ""}
                 ${row.is_cancelled ? "" : `<button
                   type="button"
                   class="secondary-button"
@@ -2530,6 +2575,26 @@ async function openTaxReportingPanel(
     }
   }
   function bindVillageAdminEvents() {
+    document.querySelectorAll(".village-register-tabs").forEach((tabList) => {
+      tabList.addEventListener("click", (event) => {
+        selectRegisterView(event.target.closest('[role="tab"]'));
+      });
+      tabList.addEventListener("keydown", (event) => {
+        const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
+        const index = tabs.indexOf(event.target);
+        const nextIndex = {
+          ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+          ArrowRight: (index + 1) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1
+        }[event.key];
+        if (index < 0 || !Number.isInteger(nextIndex)) return;
+        event.preventDefault();
+        selectRegisterView(tabs[nextIndex]);
+        tabs[nextIndex].focus();
+      });
+    });
+
     const selector = el("villageAdminSelector");
 
     if (selector) {
@@ -3247,7 +3312,8 @@ async function openTaxReportingPanel(
 
   function buildTempleAccountRows(
     accounts,
-    transactions
+    transactions,
+    today = templeTodayDate()
   ) {
     const txByAccount = new Map();
 
@@ -3327,7 +3393,7 @@ async function openTaxReportingPanel(
       const calculationDate =
         isFinalSettled
           ? account.interest_calculated_upto
-          : templeTodayDate();
+          : today;
 
       const calculatedInterest =
         isFinalSettled &&
@@ -3492,6 +3558,10 @@ async function openTaxReportingPanel(
 
             <td>
               <div class="village-temple-row-actions">
+                ${!row.isFinalSettled && row.taken_date &&
+                  (row.principalOutstanding > 0 || row.calculatedInterest > row.interestReceived) ? `<button type="button"
+                  class="village-admin-small-button" data-temple-request="${escapeVillageHtml(row.id)}">Prepare payment request</button>` : ""}
+
                 <button
                   type="button"
                   class="village-admin-small-button"
@@ -7371,6 +7441,11 @@ Interest-received transactions created: 0`
       templeTableBody.addEventListener(
         "click",
         async (event) => {
+          const request = event.target.closest("[data-temple-request]");
+          if (request) {
+            preparePaymentRequest("temple", request.dataset.templeRequest);
+            return;
+          }
           const deleteButton =
             event.target.closest(
               "[data-temple-delete]"
@@ -7614,6 +7689,11 @@ el("villageTemplePaymentForm")?.addEventListener(
       donorTableBody.addEventListener(
         "click",
         async (event) => {
+          const request = event.target.closest("[data-donor-request]");
+          if (request) {
+            preparePaymentRequest("donation", request.dataset.donorRequest);
+            return;
+          }
           const recycleButton = event.target.closest("[data-donor-recycle]");
           if (recycleButton) {
             await changeDonorRecycleStatus(recycleButton.dataset.donorRecycle, recycleButton);
@@ -7772,15 +7852,24 @@ const taxDonationType =
         const jump=id=>{if(state.currentVillage?.id!==vid)return;const node=el(id);if(!node)return;const details=node.closest("details");if(details)details.open=true;node.scrollIntoView({block:"start",behavior:"smooth"});};
         if(tab==="donations"){
           await loadDonors();if(state.currentVillage?.id!==vid)return;
-          if(route==="payments"){const details=el("vrDonorPayments")?.closest("details");if(details)details.open=true;window.SRMDCDonorReports?.openPayments(scope);jump("vrDonorPayments");return;}
+          if (route === "payments") {
+            selectRegisterView(el("villagePaymentsTab"));
+            window.SRMDCDonorReports?.openPayments(scope);
+            jump("vrDonorPayments");
+            return;
+          }
+          selectRegisterView(el("villageCommitmentsTab"));
           el("villageFilterReset")?.click();el("villageFilterStatus").value=route==="outstanding"?"Outstanding":"";
           el("villageFilterFrom").value=scope.from||"";el("villageFilterTo").value=scope.to||"";
           renderDonors(state.donorRows||[]);const filters=el("villageFilterStatus").closest("details");if(filters)filters.open=true;jump("villageFilterCount");
         }else if(tab==="expenses"){
+          selectRegisterView(el("veRegisterTab"));
           window.SRMDCExpensesAdmin?.openSource({...scope,status:route==="unpaid"?"unpaid":route==="paid"?"has_payment":""});jump("veRows");
         }else if(tab==="temple"){
           await loadTempleFund();if(state.currentVillage?.id!==vid)return;
-          const details=el("vrTempleTransactions")?.closest("details");if(details)details.open=true;window.SRMDCTempleReports?.openLedger();jump("vrTempleTransactions");
+          selectRegisterView(el("villageTempleLedgerTab"));
+          window.SRMDCTempleReports?.openLedger();
+          jump("vrTempleTransactions");
         }else if(tab==="activities"){
           el("vaActivityLive")?.click();el("vaActivitySearch").value="";el("vaActivityFilter").value="active";el("vaActivityFilter").dispatchEvent(new Event("change"));jump("vaActivityRows");
         }else jump(route==="documents"?"vmDocuments":route==="events"?"vmEvents":"vmMedia");
@@ -7802,13 +7891,17 @@ const taxDonationType =
             if(error||!data)return false;target=data.commitment_id;
           }
           if(state.currentVillage?.id!==vid)return false;
-          openTab("donations");await loadDonors();
+          openTab("donations");
+          selectRegisterView(el("villageCommitmentsTab"));
+          await loadDonors();
           if(state.currentVillage?.id!==vid||!getDonorRowById(target))return false;
           if(type==="village_commitment_payments")await openDonorHistory(target);else openDonationEdit(target);
           return true;
         }
         const route=routes[type];if(!route)return false;
         openTab(route[0]);
+        if (route[0] === "donations") selectRegisterView(el("villageNonMonetaryTab"));
+        if (route[0] === "expenses") selectRegisterView(el("veRegisterTab"));
         // openTab starts the module load; wait for its current record, not an arbitrary row.
         for(let i=0;i<60;i++){
           if(state.currentVillage?.id!==vid)return false;
@@ -7822,6 +7915,7 @@ const taxDonationType =
       refreshOverview: loadOverview,
       openExpenseActivity: (id) => {
         openTab("expenses", id);
+        selectRegisterView(el("veRegisterTab"));
       }
     };
   }
@@ -7939,6 +8033,7 @@ const taxDonationType =
 
     updateWidth();
     requestAnimationFrame(updateWidth);
+    if (typeof ResizeObserver === "function") new ResizeObserver(updateWidth).observe(bottom);
 
     window.addEventListener(
       "resize",

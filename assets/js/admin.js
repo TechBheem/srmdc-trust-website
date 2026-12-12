@@ -750,7 +750,7 @@
             return;
           }
 
-          if (name === "Village Management") {
+          if (name === "Village Management" || name === "Users & Roles") {
             return;
           }
 
