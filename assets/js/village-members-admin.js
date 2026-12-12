@@ -50,6 +50,8 @@
       <nav class="srmdc-access-nav" aria-label="Users and roles views">
         <button type="button" class="secondary-button" data-view="members" aria-pressed="true" aria-controls="srmdc-members">Members</button>
         <button type="button" class="secondary-button" data-view="invites" aria-pressed="false" aria-controls="srmdc-invites">Recent invitations</button>
+        <button type="button" class="secondary-button" data-view="pending" aria-pressed="false" aria-controls="srmdc-pending">Pending email verification</button>
+        <button type="button" class="secondary-button" data-view="bulk" aria-pressed="false" aria-controls="srmdc-bulk">Bulk membership</button>
       </nav>
       <section id="srmdc-members">
         <label for="memberSearch">Search members</label>
@@ -67,6 +69,34 @@
         </div>
         <p data-invite-empty role="status"></p>
       </section>
+      <section id="srmdc-pending" hidden>
+        <p>After the user confirms their email, use Activate verified account to grant village access.</p>
+        <button type="button" class="secondary-button" data-refresh-pending>Refresh</button>
+        <div class="srmdc-access-scroll" tabindex="0" role="region" aria-label="Pending verification table">
+          <table aria-label="Latest pending website signups"><thead><tr><th scope="col">Email</th><th scope="col">Signed up</th><th scope="col">Action</th></tr></thead>
+          <tbody class="pending-list"></tbody></table>
+        </div>
+        <p data-pending-status role="status"></p>
+      </section>
+      <section id="srmdc-bulk" hidden>
+        <label for="bulkMembershipAction">Membership action</label>
+        <select id="bulkMembershipAction"><option value="activate">Activate village access</option><option value="remove">Remove village access</option></select>
+        <p><label for="bulkMembershipFile">Import CSV with one Email column</label>
+        <input id="bulkMembershipFile" type="file" accept=".csv,text/csv"></p>
+        <label for="bulkMembershipEmails">Email addresses or user IDs (one per line)</label>
+        <p>User IDs from the report can be used for removal, including members without an email address.</p>
+        <textarea id="bulkMembershipEmails" rows="5" style="width:100%;box-sizing:border-box"></textarea>
+        <div class="srmdc-access-actions">
+          <button type="button" class="secondary-button" data-bulk-preview>Preview</button>
+          <button type="button" class="secondary-button" data-bulk-apply disabled>Apply to ready accounts</button>
+          <button type="button" class="secondary-button" data-bulk-results disabled>Download results</button>
+          <button type="button" class="secondary-button" data-members-export>Export Users &amp; Roles CSV</button>
+        </div>
+        <p data-bulk-status role="status"></p>
+        <div class="srmdc-access-scroll" tabindex="0" role="region" aria-label="Bulk membership results">
+          <table><thead><tr><th scope="col">Email or user ID</th><th scope="col">Result</th></tr></thead><tbody data-bulk-rows></tbody></table>
+        </div>
+      </section>
     </div>`;
   document.body.append(dialog);
   const status=dialog.querySelector('[role=status]'),list=dialog.querySelector('.member-list'),form=dialog.querySelector('form'),email=dialog.querySelector('input');
@@ -75,6 +105,209 @@
   inviteButton.disabled=true;
   const memberEmpty = dialog.querySelector('[data-member-empty]');
   const inviteEmpty = dialog.querySelector('[data-invite-empty]');
+  const pending = dialog.querySelector('.pending-list');
+  const pendingStatus = dialog.querySelector('[data-pending-status]');
+  let pendingGeneration = 0;
+  let resendInProgress = false;
+  const signupDate = new Intl.DateTimeFormat('en-IN', {
+    dateStyle: 'medium', timeZone: 'Asia/Kolkata'
+  });
+
+  async function loadPending() {
+    if (resendInProgress) return;
+    const token = ++pendingGeneration;
+    pending.replaceChildren();
+    pendingStatus.textContent = 'Loading pending signups…';
+    try {
+      const { data, error } = await client().rpc('phase28c_pending_signups');
+      if (token !== pendingGeneration || !dialog.open) return;
+      if (error) throw error;
+      for (const account of data || []) {
+        const row = pending.insertRow();
+        row.insertCell().textContent = account.email;
+        row.insertCell().textContent = signupDate.format(new Date(account.created_at));
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary-button';
+        button.disabled = Date.parse(account.retry_at) > Date.now();
+        button.textContent = button.disabled ? 'Retry after cooldown' : 'Resend confirmation';
+        button.setAttribute('aria-label', button.textContent + ' for ' + account.email);
+        button.onclick = () => resendConfirmation(account, button);
+        row.insertCell().append(button);
+      }
+      pendingStatus.textContent = pending.rows.length ? '' : 'No pending website signups.';
+    } catch {
+      if (token === pendingGeneration && dialog.open) pendingStatus.textContent = 'Pending signups unavailable or access denied.';
+    }
+  }
+
+  async function resendConfirmation(account, button) {
+    if (resendInProgress || !dialog.open || !confirm('Resend signup confirmation to ' + account.email + '?')) return;
+    const token = pendingGeneration;
+    resendInProgress = true;
+    button.disabled = true;
+    pendingStatus.textContent = 'Requesting confirmation email…';
+    try {
+      const { error } = await client().functions.invoke('village-invite', {
+        body: { action: 'resend_signup', userId: account.user_id }
+      });
+      if (error) throw error;
+      if (token !== pendingGeneration || !dialog.open) return;
+      button.textContent = 'Retry after cooldown';
+      button.setAttribute('aria-label', button.textContent + ' for ' + account.email);
+      pendingStatus.textContent = 'Confirmation email requested. The user must complete verification from their inbox.';
+    } catch {
+      if (token === pendingGeneration && dialog.open) {
+        pendingStatus.textContent = 'Resend could not be confirmed. Refresh to check eligibility and wait before retrying.';
+      }
+    } finally {
+      resendInProgress = false;
+    }
+  }
+
+  dialog.querySelector('[data-refresh-pending]').onclick = loadPending;
+  const bulkAction = dialog.querySelector('#bulkMembershipAction');
+  const bulkFile = dialog.querySelector('#bulkMembershipFile');
+  const bulkEmails = dialog.querySelector('#bulkMembershipEmails');
+  const bulkStatus = dialog.querySelector('[data-bulk-status]');
+  const bulkPreview = dialog.querySelector('[data-bulk-preview]');
+  const bulkApply = dialog.querySelector('[data-bulk-apply]');
+  const bulkResults = dialog.querySelector('[data-bulk-results]');
+  const bulkRows = dialog.querySelector('[data-bulk-rows]');
+  let reviewed = null;
+  let reportRows = [];
+  let bulkRevision = 0;
+  let bulkBusy = false;
+
+  function setBulkRows(rows) {
+    reportRows = rows;
+    bulkRows.replaceChildren();
+    for (const item of rows) {
+      const row = bulkRows.insertRow();
+      row.insertCell().textContent = item.email;
+      row.insertCell().textContent = item.status;
+    }
+    bulkResults.disabled = !rows.length;
+  }
+
+  function resetBulk() {
+    bulkRevision++;
+    reviewed = null;
+    bulkApply.disabled = true;
+    setBulkRows([]);
+    bulkStatus.textContent = '';
+  }
+  bulkAction.onchange = bulkEmails.oninput = resetBulk;
+  bulkFile.onchange = async () => {
+    const file = bulkFile.files[0];
+    bulkFile.value = '';
+    if (!file) return;
+    resetBulk();
+    const revision = bulkRevision;
+    try {
+      if (file.size > 32768) throw new Error();
+      const lines = (await file.text()).trim().split(/\r?\n/).filter(line => line.trim());
+      const cells = lines.map(line => line.trim().replace(/^"([^"]*)"$/, '$1'));
+      if (cells.shift()?.toLowerCase() !== 'email' || cells.some(cell => /[",;]/.test(cell))) throw new Error();
+      if (revision !== bulkRevision || !dialog.open) return;
+      bulkEmails.value = cells.join('\n');
+      bulkStatus.textContent = 'CSV loaded. Preview the changes before applying them.';
+    } catch {
+      if (revision === bulkRevision && dialog.open) bulkStatus.textContent = 'Use a CSV of up to 32 KB with one Email column.';
+    }
+  };
+
+  async function runBulk(apply) {
+    if (bulkBusy || busy || !village || !dialog.open) return;
+    const active = bulkAction.value === 'activate';
+    const addresses = apply
+      ? reviewed?.ready
+      : [...new Set(bulkEmails.value.split(/\r?\n/).map(value => value.trim().toLowerCase()).filter(Boolean))];
+    if (!addresses?.length || addresses.length > 50 || addresses.some(address => address.length > 254)) {
+      bulkStatus.textContent = 'Provide 1 to 50 entries, one per line. Activation requires email addresses.';
+      return;
+    }
+    if (apply && !confirm((active ? 'Activate' : 'Remove') + ' village access for ' + addresses.length + ' reviewed accounts?')) return;
+    const revision = bulkRevision;
+    const previousRows = reportRows;
+    reviewed = null;
+    bulkBusy = true;
+    bulkAction.disabled = bulkFile.disabled = bulkEmails.disabled = true;
+    bulkPreview.disabled = bulkApply.disabled = true;
+    bulkStatus.textContent = apply ? 'Applying changes…' : 'Checking accounts…';
+    try {
+      const { data, error } = await client().rpc('phase28c_bulk_membership', {
+        p_village: village, p_emails: addresses, p_active: active, p_apply: apply
+      });
+      if (revision !== bulkRevision || !dialog.open) return;
+      if (error) throw error;
+      const rows = data || [];
+      if (apply) {
+        const results = new Map(rows.map(row => [row.email, row]));
+        setBulkRows(previousRows.map(row => results.get(row.email) || row));
+        bulkStatus.textContent = rows.filter(row => row.status === 'Activated' || row.status === 'Access removed').length + ' memberships updated.';
+        await load();
+      } else {
+        setBulkRows(rows);
+        reviewed = { ready: rows.filter(row => row.status === 'Ready').map(row => row.email) };
+        bulkApply.disabled = reviewed.ready.length === 0;
+        bulkStatus.textContent = reviewed.ready.length + ' accounts ready.';
+      }
+    } catch {
+      if (revision === bulkRevision && dialog.open) bulkStatus.textContent = 'The request could not be confirmed. Preview again to check current membership.';
+    } finally {
+      bulkBusy = false;
+      bulkAction.disabled = bulkFile.disabled = bulkEmails.disabled = false;
+      bulkPreview.disabled = false;
+    }
+  }
+  bulkPreview.onclick = () => runBulk(false);
+  bulkApply.onclick = () => runBulk(true);
+
+  function downloadCSV(filename, rows) {
+    const csv = rows.map(row => row.map(value => {
+      let field = String(value ?? '');
+      if (/^[\s\u0000-\u001f]*[=+@-]|^[\t\r\n]/.test(field)) field = "'" + field;
+      return '"' + field.replaceAll('"', '""') + '"';
+    }).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  bulkResults.onclick = () => downloadCSV('SRMDC-bulk-membership-results.csv', [
+    ['Email or user ID', 'Result'], ...reportRows.map(row => [row.email, row.status])
+  ]);
+  const exportButton = dialog.querySelector('[data-members-export]');
+  exportButton.onclick = async () => {
+    if (!village || !dialog.open) return;
+    exportButton.disabled = true;
+    const token = generation;
+    try {
+      const c = client();
+      const [members, invitations, signups] = await Promise.all([
+        c.rpc('phase28c_members_v2', { p_village: village }),
+        c.rpc('phase28c_invites'),
+        c.rpc('phase28c_pending_signups')
+      ]);
+      if (token !== generation || !dialog.open) return;
+      if (members.error || invitations.error || signups.error) throw new Error();
+      downloadCSV('SRMDC-Users-and-Roles.csv', [
+        ['Email', 'Record type', 'Status', 'Created at', 'User ID'],
+        ...(members.data || []).map(row => [row.email, 'Village membership', row.protected ? 'Protected administrator' : row.is_active ? 'Active' : 'Disabled', row.created_at, row.user_id]),
+        ...(invitations.data || []).map(row => [row.email, 'Invitation', row.status + (row.verified ? ' / Verified' : ' / Awaiting verification'), row.created_at]),
+        ...(signups.data || []).map(row => [row.email, 'Website signup', 'Awaiting verification', row.created_at, row.user_id])
+      ]);
+    } catch {
+      if (token === generation && dialog.open) bulkStatus.textContent = 'Users & Roles report unavailable.';
+    } finally {
+      exportButton.disabled = false;
+    }
+  };
+
   const views = dialog.querySelectorAll('[data-view]');
   for (const button of views) {
     button.onclick = () => {
@@ -83,6 +316,7 @@
         view.setAttribute('aria-pressed', String(selected));
         dialog.querySelector('#' + view.getAttribute('aria-controls')).hidden = !selected;
       }
+      if (button.dataset.view === 'pending') loadPending();
     };
   }
   function filterMembers() {
@@ -153,7 +387,7 @@
     }
   }
   async function change(address,active){
-    if(busy||!village||!dialog.open)return;
+    if(busy||bulkBusy||!village||!dialog.open)return;
     if(!confirm((active?'Activate':'Disable')+' village access for '+address+'?'))return;
     busy=true;status.textContent='Saving…';
     try{const {error}=await client().rpc('phase28c_membership_set',{p_village:village,p_email:address,p_active:active});if(error)throw error;email.value='';await load();}
@@ -161,7 +395,7 @@
     finally{busy=false;}
   }
   inviteButton.onclick=async()=>{
-    if(busy||!village||!dialog.open)return;
+    if(busy||bulkBusy||!village||!dialog.open)return;
     if(!email.reportValidity())return;
     const address=email.value.trim();if(!confirm('Send an account invitation to '+address+'? Membership will remain unapproved.'))return;
     busy=true;inviteButton.disabled=true;status.textContent='Sending invitation…';
@@ -169,7 +403,7 @@
   };
   form.onsubmit=e=>{e.preventDefault();change(email.value.trim(),true);};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{generation++;village=null;list.replaceChildren();form.reset();search.value='';views[0].click();});
+  dialog.addEventListener('close',()=>{resetBulk();bulkEmails.value='';bulkAction.value='activate';generation++;pendingGeneration++;pending.replaceChildren();pendingStatus.textContent='';village=null;list.replaceChildren();form.reset();search.value='';views[0].click();});
   trigger.addEventListener('click',()=>{if(!dialog.open){dialog.showModal();load();}});
   client()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&dialog.open)dialog.close();});
 })();

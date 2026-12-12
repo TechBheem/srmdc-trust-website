@@ -14,8 +14,34 @@ Deno.serve(async (req) => {
  const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:{user},error}=await admin.auth.getUser(jwt);
  if(error||!user)return reply(401,"Sign in required");
- let email:string;
- try{const raw=await req.text();if(raw.length>2048)return reply(400,"Invalid request");const body=JSON.parse(raw);email=typeof body.email==="string"?body.email.trim().toLowerCase():"";}catch{return reply(400,"Invalid request");}
+ let body: Record<string, unknown>;
+ try {
+   const raw = await req.text();
+   if (raw.length > 2048) return reply(400, "Invalid request");
+   body = JSON.parse(raw);
+   if (!body || typeof body !== "object" || Array.isArray(body)) return reply(400, "Invalid request");
+ } catch { return reply(400, "Invalid request"); }
+
+ if (body.action === "resend_signup") {
+   const target = body.userId;
+   if (typeof target !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(target)) {
+     return reply(400, "Invalid signup account");
+   }
+   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+   if (!anonKey) return reply(503, "Confirmation service unavailable");
+   const { data: address, error: reservationError } = await admin.rpc("phase28c_reserve_signup_resend", {
+     p_actor: user.id, p_target: target
+   });
+   if (reservationError?.hint === "resend_limit") return reply(429, "Please wait before resending.");
+   if (reservationError || !address) return reply(403, "No eligible signup or permission to resend.");
+   // Use the signup confirmation template and the existing Supabase Site URL.
+   const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+   const { error: resendError } = await auth.auth.resend({ type: "signup", email: address });
+   if (resendError) return reply(502, "Confirmation email could not be sent.");
+   return reply(200, "Confirmation email requested.");
+ }
+ if (body.action !== undefined) return reply(400, "Invalid action");
+ const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
  const {data:id,error:reserveError}=await admin.rpc("phase28c_invite_reserve",{p_actor:user.id,p_email:email});
  if(reserveError||!id)return reply(403,"Invitation not permitted, account already exists, or rate limit reached.");
  // Fixed allowlisted destination; never take a redirect URL from the request body.
