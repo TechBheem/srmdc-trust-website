@@ -2273,3 +2273,94 @@
 @media(max-width:760px){#vaOverviewReport .vg-period-controls{grid-template-columns:repeat(2,minmax(0,1fr))}#vaOverviewReport .vg-detail-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:440px){#vaOverviewReport .vg-metric-grid{grid-template-columns:minmax(0,1fr)}#vaOverviewReport .vg-overview-heading{padding:16px}#vaOverviewReport .vg-overview-heading h4{font-size:20px}}
 @media(prefers-reduced-motion:reduce){#vaOverviewReport .vg-source-card{transition:none}}
+
+.village-register-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0 0 1rem;
+  padding: .5rem;
+  border: 1px solid #ddd8c3;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+
+.village-register-tabs [role="tab"] {
+  padding: .65rem .9rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #21553e;
+  font-weight: 700;
+}
+
+.village-register-tabs [role="tab"]:hover {
+  border-color: #b4c8ba;
+}
+
+.village-register-tabs [aria-selected="true"] {
+  background: #21553e;
+  color: #fff;
+}
+
+.village-register-tabs [role="tab"]:focus-visible {
+  outline: 2px solid #21553e;
+  outline-offset: 2px;
+}
+
+.village-admin-panel > [role="tabpanel"][hidden] {
+  display: none;
+}
+
+.village-payment-request {
+  width: min(720px, calc(100% - 2rem));
+  max-height: 90dvh;
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border: 1px solid #d4bc83;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #113f32;
+}
+
+.village-payment-request::backdrop {
+  background: rgb(14 35 26 / 65%);
+}
+
+.village-payment-request-heading,
+.village-payment-request-actions {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+
+.village-payment-request-heading {
+  justify-content: space-between;
+}
+
+.village-payment-request-heading h2 {
+  margin: 0;
+}
+
+.village-payment-request button {
+  padding: .55rem .8rem;
+  border: 1px solid #21553e;
+  border-radius: 8px;
+  background: white;
+  color: #113f32;
+  font: inherit;
+  cursor: pointer;
+}
+
+.village-payment-request button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.village-payment-request img:not([hidden]) {
+  display: block;
+  width: min(100%, 540px);
+  height: auto;
+  margin: 1rem auto 0;
+}
