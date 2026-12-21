@@ -110,7 +110,19 @@
   // ==========================================================
 
   function receiptBookKey(row) {
-    return safe(row?.book_id).trim();
+    const registerId = safe(row?.book_id).trim();
+    const physical = physicalBookNumber(row);
+    return registerId && physical ? registerId + ":physical:" + physical : registerId;
+  }
+
+  function physicalBookNumber(row) {
+    const village = currentVillage();
+    const serial = Number(row?.serial_number);
+    if (village?.slug !== "bodabanda" || row?.village_id !== village.id ||
+        row?.financial_year !== "2026-27" || !Number.isInteger(serial) || serial < 1 || serial > 1000) {
+      return null;
+    }
+    return Math.ceil(serial / 100);
   }
 
   function existingReceiptBooks() {
@@ -125,8 +137,9 @@
       if (!books.has(bookId)) {
         books.set(bookId, {
           bookId,
+          physical: physicalBookNumber(row),
           bookNumber: safe(
-            row.book_number ||
+            physicalBookNumber(row) || row.book_number ||
             row.receipt_book_number ||
             ""
           ).trim(),
@@ -215,7 +228,7 @@
 
         return (
           `<option value="${book.bookId}">` +
-          `Book ${number}${range}` +
+          `${book.physical ? "Physical Book" : "Register Book"} ${number}${range}` +
           "</option>"
         );
       })
@@ -274,7 +287,7 @@
       const rows = workingRows();
       const first = rows[0];
       const number = safe(
-        first?.book_number ||
+        physicalBookNumber(first) || first?.book_number ||
         first?.receipt_book_number ||
         ""
       ).padStart(3, "0");
@@ -433,7 +446,7 @@
     text(
       "offlineReceiptBookLabel",
       safe(
-        first.book_number ||
+        physicalBookNumber(first) || first.book_number ||
         first.receipt_book_number ||
         "Book 001"
       )
@@ -549,19 +562,16 @@
 
     setStatus("Loading reserved receipt register...");
 
-    /*
-      READ ONLY.
-
-      This module deliberately performs SELECT only.
-      No receipt is issued, verified, voided or posted
-      to an accounting ledger in Phase 3B2.
-    */
-
-    const result = await db
-      .from("offline_receipt_register")
-      .select("*")
-      .eq("village_id", village.id)
-      .order("serial_number", { ascending: true });
+    const rows = [];
+    let result;
+    for (let offset = 0; ; offset += 500) {
+      result = await db.from("offline_receipt_register").select("*")
+        .eq("village_id", village.id).order("serial_number").order("id").range(offset, offset + 499);
+      if (currentVillage()?.id !== village.id) return;
+      if (result.error) break;
+      rows.push(...(result.data || []));
+      if ((result.data || []).length < 500) break;
+    }
 
     if (result.error) {
       console.error(
@@ -586,7 +596,7 @@
       return;
     }
 
-    state.rows = result.data || [];
+    state.rows = rows;
     state.loadedVillageId = village.id;
 
     
@@ -609,10 +619,7 @@
     renderWorkingBookSelector();
     refreshWorkingBookView();
 
-    setStatus(
-      `${state.rows.length} offline receipt numbers loaded. ` +
-      "Register is read-only in Phase 3B2."
-    );
+    setStatus(`${state.rows.length} offline receipt numbers loaded.`);
   }
 
   function installFilters() {
@@ -1428,30 +1435,33 @@
     const village = currentVillage()?.id;
     const select = el("offlineDonationTarget");
     const mode = field("offlineDonationPosting");
-    el("offlineDonationTargetLabel").hidden = mode === "new";
+    const labelNode = el("offlineDonationTargetLabel");
+    labelNode.hidden = mode === "new";
+    labelNode.style.display = mode === "new" ? "none" : "";
     select.replaceChildren(new Option("Select a record", ""));
+    showEntryMessage("");
     if (!village || mode === "new") return;
     select.disabled = true;
     const db = client();
     if (!db) { select.disabled = false; return; }
-    const columns = mode === "payment"
-      ? "id,payment_date,amount,receipt_number,village_commitments!inner(donor_name)"
-      : "id,donor_name,residence,committed_amount";
-    const table = mode === "payment" ? "village_commitment_payments" : "village_commitments";
     try {
-      for (let offset = 0; ; offset += 500) {
-        let query = db.from(table).select(columns).eq("village_id", village);
-        if (mode !== "payment") query = query.eq("is_cancelled", false);
-        const {data, error} = await query.order("id").range(offset, offset + 499);
+      let after = null;
+      for (;;) {
+        const {data, error} = await db.rpc("list_paper_receipt_donation_targets", {
+          p_village_id: village, p_mode: mode, p_after: after
+        });
         if (request !== donationTargetRequest || currentVillage()?.id !== village) return;
         if (error) throw error;
         for (const row of data || []) {
           const label = mode === "payment"
-            ? [row.village_commitments?.donor_name, row.payment_date, "₹" + row.amount, row.receipt_number]
-            : [row.donor_name, row.residence, "₹" + row.committed_amount];
-          select.add(new Option(label.filter(Boolean).join(" · "), row.id));
+            ? [row.donor_name, row.payment_date, "₹" + row.amount, row.receipt_number]
+            : [row.donor_name, row.residence, "₹" + row.amount];
+          const option = new Option(label.filter(Boolean).join(" · "), row.id);
+          option.dataset.donorName = row.donor_name || "";
+          select.add(option);
         }
         if ((data || []).length < 500) break;
+        after = data[data.length - 1].id;
       }
     } catch (error) {
       if (request === donationTargetRequest) showEntryMessage(error.message);
@@ -1470,6 +1480,13 @@
       const target = field("offlineDonationTarget");
       if (data.fundType !== "Village Donation") throw Error("Select Village Donation to post to the donations ledger.");
       if (mode !== "new" && !target) throw Error("Select the matching commitment or payment.");
+      const selectedDonor = el("offlineDonationTarget").selectedOptions[0]?.dataset.donorName;
+      if (mode !== "new" && selectedDonor && data.donorName.toLowerCase() !== selectedDonor.trim().toLowerCase()) {
+        const donorInput = el("offlineReceiptDonorName");
+        donorInput.focus();
+        throw Error("Donor Name must match the selected record: " + selectedDonor +
+          ". Enter any transaction reference in Reference.");
+      }
       const action = mode === "payment" ? "Link the existing payment" : "Post a new payment";
       if (!confirm(action + " for " + data.donorName + " (₹" + data.amount + "), receipt " + data.receipt.receipt_number + "?")) return;
       button.disabled = true;
@@ -1609,6 +1626,8 @@
       offline_book_number:
         data.receipt.book_number || 1,
 
+      offline_physical_book_number: physicalBookNumber(data.receipt),
+
       offline_serial_number:
         data.receipt.serial_number
     };
@@ -1686,13 +1705,7 @@
      * It does NOT issue this offline receipt.
      */
 
-    const entryModal =
-      el("offlineReceiptEntryModal");
-
-    if (entryModal) {
-      entryModal.hidden = true;
-    }
-
+    // Keep the original form and its draft visible in the opener.
     window.SRMDC_RECEIPTS.openExisting(
       result,
       verificationUrl,
@@ -1833,10 +1846,9 @@
         row.serial_number || ""
       ).padStart(6, "0");
 
-    const book =
-      String(
-        row.book_number || 1
-      ).padStart(3, "0");
+    const physicalBook = physicalBookNumber(row);
+    const book = String(physicalBook ?? row.book_number ?? "").padStart(3, "0");
+    const bookLabel = physicalBook ? "Physical Book No." : "Register Book No.";
 
     const financialYear =
       safe(
@@ -1925,7 +1937,7 @@
           </div>
 
           <div>
-            <span>Book No.</span>
+            <span>${bookLabel}</span>
             <strong>${book}</strong>
           </div>
 
@@ -2054,7 +2066,7 @@
             </div>
 
             <div>
-              <span>Book No.</span>
+              <span>${bookLabel}</span>
               <strong>${book}</strong>
             </div>
 
@@ -3969,7 +3981,7 @@ async function loadReceiptContactTextFromTrustSettings() {
         await confirmReprintPreviewInPage({
           bookNumber:
             safe(
-              rows[0]?.book_number || "001"
+              physicalBookNumber(rows[0]) || rows[0]?.book_number || "001"
             ).trim(),
           from,
           to,
@@ -4063,7 +4075,7 @@ async function loadReceiptContactTextFromTrustSettings() {
 
         bookNumber:
           safe(
-            rows[0]?.book_number || "001"
+            physicalBookNumber(rows[0]) || rows[0]?.book_number || "001"
           ).trim(),
 
         from,
@@ -4341,7 +4353,7 @@ const nonReserved =
         villageId: state.loadedVillageId,
         bookId: pendingBookId,
         bookNumber:
-          safe(rows[0]?.book_number || "001").trim(),
+          safe(physicalBookNumber(rows[0]) || rows[0]?.book_number || "001").trim(),
         from,
         to,
         count
@@ -4853,9 +4865,173 @@ const nonReserved =
     }
   }
 
+  const paperCsvFields = [
+    ["కాగితపు రసీదు సంఖ్య", "receipt_number"], ["నమోదు విధానం", "posting"],
+    ["హామీ ఐడీ", "commitment_id"], ["ఇప్పటికే నమోదైన చెల్లింపు రసీదు", "payment_receipt_number"],
+    ["దాత పేరు", "donor"], ["రసీదు తేదీ", "date"], ["మొత్తం (రూ.)", "amount"],
+    ["చెల్లింపు విధానం", "mode"], ["లావాదేవీ సంఖ్య", "reference"],
+    ["విరాళం ఉద్దేశం", "purpose"], ["స్వీకరించిన వారి పేరు", "collector"], ["వివరాలు", "remarks"]
+  ];
+  let paperCsvBusy = false;
+
+  function downloadPaperCsv(name, header, rows) {
+    const csv = [header, ...rows].map(row => row.map(value => {
+      let cell = String(value ?? "").replace(/[\r\n]+/g, " ");
+      if (typeof value !== "number" && /^[\s\uFEFF]*[=+@-]|^[\t]/.test(cell)) cell = "'" + cell;
+      return '"' + cell.replaceAll('"', '""') + '"';
+    }).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], {type: "text/csv;charset=utf-8"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name + ".csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportPaperBook(template) {
+    const village = currentVillage()?.id;
+    const rows = workingRows();
+    const book = rows[0]?.book_id;
+    const selection = state.workingBookId;
+    const displayBook = physicalBookNumber(rows[0]) ?? rows[0]?.book_number;
+    if (!book || village !== state.loadedVillageId) {
+      alert("Select a loaded Working Receipt Book first.");
+      return;
+    }
+    if (template) {
+      const conditional = new Set(["commitment_id", "payment_receipt_number"]);
+      const optional = new Set(["reference", "remarks"]);
+      const header = paperCsvFields.map(([label, key]) => {
+        const marker = optional.has(key) ? "" : conditional.has(key) ? "† " : "* ";
+        return marker + label + " (" + key + ")";
+      });
+      downloadPaperCsv("SRMDC-paper-receipt-template-book-" + displayBook, header,
+        rows.filter(row => statusValue(row) === "RESERVED")
+          .map(row => paperCsvFields.map((_, index) => index === 0 ? row.receipt_number : "")));
+      return;
+    }
+    try {
+      const {data, error} = await client().from("offline_receipts").select("receipt_number,reference_number,remarks")
+        .eq("village_id", village).eq("book_id", book).order("serial_number");
+      if (error) throw error;
+      if (currentVillage()?.id !== village || state.workingBookId !== selection) return;
+      const details = new Map((data || []).map(row => [row.receipt_number, row]));
+      const headings = ["Physical Book", "Register Book", "Financial year", "Printed serial", "Receipt number", "Status", "Donor",
+        "Receipt date", "Amount (INR)", "Payment mode", "Transaction reference", "Fund", "Purpose", "Received by", "Remarks"];
+      const values = rows.map(row => {
+        const extra = details.get(row.receipt_number);
+        return [physicalBookNumber(row), row.book_number, row.financial_year, row.serial_number, row.receipt_number, row.status, row.donor_name,
+          String(row.receipt_date || "").split("-").reverse().join("-"), row.amount, row.payment_mode,
+          extra?.reference_number, row.fund_type, row.purpose, row.received_by_name, extra?.remarks];
+      });
+      downloadPaperCsv("SRMDC-paper-receipt-register-book-" + displayBook, headings, values);
+    } catch (error) {
+      alert(error.message);
+    }
+  }
+
+  function readPaperCsv(text, bookRows) {
+    const lines = text.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
+    function readLine(line) {
+      if (!/^(?:"(?:[^"]|"")*"|[^",]*)(?:,(?:"(?:[^"]|"")*"|[^",]*))*$/.test(line)) {
+        throw Error("Use a comma-delimited CSV with one receipt per line.");
+      }
+      return Array.from(line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^",]*))/g),
+        match => (match[1]?.replaceAll('""', '"') ?? match[2]).trim());
+    }
+    const columns = readLine(lines.shift() || "").map(cell =>
+      (cell.match(/\(([a-z_]+)\)$/)?.[1] || cell).toLowerCase());
+    if (columns.length !== paperCsvFields.length ||
+        paperCsvFields.some(([, key]) => columns.filter(column => column === key).length !== 1)) {
+      throw Error("Use the paper receipt import template and keep its column headings.");
+    }
+    const reserved = new Map();
+    for (const row of bookRows.filter(row => statusValue(row) === "RESERVED")) {
+      reserved.set(row.receipt_number.toUpperCase(), row.receipt_number);
+      reserved.set(String(Number(row.serial_number)), row.receipt_number);
+    }
+    const seen = new Set();
+    const result = [];
+    lines.forEach((line, index) => {
+      if (!line.trim()) return;
+      const cells = readLine(line);
+      const row = Object.fromEntries(columns.map((key, i) => [key, cells[i] || ""]));
+      if (!columns.some(key => key !== "receipt_number" && row[key])) return;
+      const fail = message => { throw Error("Row " + (index + 2) + ": " + message); };
+      if (cells.length !== columns.length) fail("check the number of columns");
+      const entered = row.receipt_number.toUpperCase();
+      const number = reserved.get(/^\d+$/.test(entered) ? String(Number(entered)) : entered);
+      if (!number || seen.has(number)) fail("choose a unique reserved receipt from the selected book");
+      const iso = row.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const local = row.date.match(/^(\d{1,2})([-/])(\d{1,2})\2(\d{4})$/);
+      const date = iso?.[0] || (local && local[4] + "-" + local[3].padStart(2, "0") + "-" + local[1].padStart(2, "0"));
+      const parsed = new Date(date + "T00:00:00Z");
+      if (!date || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) fail("enter a valid receipt date");
+      if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(row.amount) || Number(row.amount) <= 0) fail("enter a positive amount");
+      if (!row.donor || !row.purpose || !row.collector) fail("donor, purpose and received-by name are required");
+      if (!["Cash", "UPI", "Bank Transfer", "Cheque", "Other"].includes(row.mode)) fail("choose a valid payment mode");
+      const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      if (row.posting === "existing_commitment" && uuid.test(row.commitment_id) && !row.payment_receipt_number ||
+          row.posting === "link_payment" && row.payment_receipt_number && !row.commitment_id ||
+          row.posting === "new_donor" && !row.commitment_id && !row.payment_receipt_number) {
+        seen.add(number);
+        result.push({receipt_number: number, posting: row.posting, commitment_id: row.commitment_id,
+          payment_receipt_number: row.payment_receipt_number,
+          details: {donor: row.donor, date, amount: row.amount, mode: row.mode, reference: row.reference,
+            purpose: row.purpose, collector: row.collector, remarks: row.remarks}});
+      } else {
+        fail("check the posting option and its commitment ID or payment receipt number");
+      }
+    });
+    if (!result.length || result.length > 100) throw Error("Fill in 1–100 receipts per import.");
+    return result;
+  }
+
+  async function importPaperCsv(file) {
+    const village = currentVillage()?.id;
+    const bookRows = workingRows();
+    const book = bookRows[0]?.book_id;
+    const selection = state.workingBookId;
+    if (!file || paperCsvBusy) return;
+    if (!book || village !== state.loadedVillageId) { alert("Select a loaded Working Receipt Book first."); return; }
+    paperCsvBusy = true;
+    try {
+      if (file.size > 1024 * 1024) throw Error("Use a CSV up to 1 MB.");
+      const rows = readPaperCsv(await file.text(), bookRows);
+      if (currentVillage()?.id !== village || state.workingBookId !== selection) return;
+      const links = rows.filter(row => row.posting === "link_payment").length;
+      const total = rows.filter(row => row.posting !== "link_payment")
+        .reduce((sum, row) => sum + Math.round(Number(row.details.amount) * 100), 0) / 100;
+      const preview = rows.slice(0, 10).map(row => row.receipt_number + " | " + row.details.donor +
+        " | ₹" + row.details.amount + " | " + row.posting).join("\n");
+      if (!confirm("Book " + (physicalBookNumber(bookRows[0]) ?? bookRows[0].book_number) + ": " + rows.length + " receipts\n" +
+          links + " links to existing payments; ₹" + total.toFixed(2) + " in new payments.\n\n" +
+          preview + (rows.length > 10 ? "\n…" : "") + "\n\nIssue and post this batch?")) return;
+      const {data, error} = await client().rpc("import_paper_village_receipts", {
+        p_village_id: village, p_book_id: book, p_rows: rows
+      });
+      if (error) throw error;
+      if (currentVillage()?.id === village) await load();
+      alert(data + " paper receipts posted.");
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      paperCsvBusy = false;
+    }
+  }
+
   function installOfflineReceiptPreview() {
 
     installOfflineReceiptPdfGenerator();
+
+    el("offlinePaperCsvTemplate")?.addEventListener("click", () => exportPaperBook(true));
+    el("offlinePaperCsvExport")?.addEventListener("click", () => exportPaperBook(false));
+    el("offlinePaperCsvImport")?.addEventListener("click", () => el("offlinePaperCsvFile").click());
+    el("offlinePaperCsvFile")?.addEventListener("change", event => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      void importPaperCsv(file);
+    });
 
     el("offlineReceiptEntryButton")
       ?.addEventListener(
@@ -4886,6 +5062,11 @@ const nonReserved =
       });
 
     el("offlineDonationPosting")?.addEventListener("change", loadDonationTargets);
+    el("offlineDonationTarget")?.addEventListener("change", event => {
+      const selectedDonor = event.target.selectedOptions[0]?.dataset.donorName;
+      const donorInput = el("offlineReceiptDonorName");
+      if (selectedDonor && donorInput && !donorInput.value.trim()) donorInput.value = selectedDonor;
+    });
     el("offlineDonationPost")?.addEventListener("click", postPaperDonation);
 
     el("offlineReceiptEntryForm")
