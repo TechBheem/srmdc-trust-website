@@ -6009,7 +6009,7 @@
   </button>
 
   <button onclick="window.close()">
-    Close
+    ${result.receipt_status === "PREVIEW" ? "Back to Receipt Entry" : "Close"}
   </button>
 </div>
 
@@ -6098,7 +6098,7 @@
   <div class="divider"></div>
 
   <h2 class="receipt-title">
-    OFFICIAL DONATION RECEIPT
+    ${result.receipt_status === "PREVIEW" ? "DONATION RECEIPT PREVIEW" : "OFFICIAL DONATION RECEIPT"}
   </h2>
 
 
@@ -6196,10 +6196,10 @@
       ` : ""}
 
       <div class="offline-detail">
-        <span class="offline-detail-label">Book No.</span>
+        <span class="offline-detail-label">${submission.offline_physical_book_number ? "Physical Book No." : "Register Book No."}</span>
         <span class="offline-detail-value">
           ${escapeHtml(
-            String(submission.offline_book_number || "")
+            String(submission.offline_physical_book_number ?? submission.offline_book_number ?? "")
               .padStart(3, "0")
           )}
         </span>

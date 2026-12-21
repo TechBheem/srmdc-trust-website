@@ -2237,6 +2237,11 @@
               + Enter Offline Receipt
             </button>
 
+            <button type="button" id="offlinePaperCsvTemplate">Download paper receipt CSV template</button>
+            <button type="button" id="offlinePaperCsvImport">Import paper receipts CSV</button>
+            <button type="button" id="offlinePaperCsvExport">Export selected receipt book CSV</button>
+            <input type="file" id="offlinePaperCsvFile" accept=".csv,text/csv" hidden>
+
             <!-- PHASE3D1_19D2_NEXT_BOOK_PREVIEW_UI -->
             <button
               type="button"
@@ -2617,7 +2622,7 @@
   ></script>
 <script src="../assets/js/account-password.js?v=20261210-phase28b2f"></script>
 <script
-    src="../assets/js/admin.js?v=20261211-phase28c1a"
+    src="../assets/js/admin.js?v=20261221-receipt-preview-return"
   ></script>
 
 
@@ -2648,7 +2653,6 @@
   >
     <div
       class="offline-receipt-modal-backdrop"
-      data-offline-receipt-close
     ></div>
 
     <section
@@ -3007,7 +3011,7 @@
   </div>
 
   <script
-    src="../assets/js/offline-receipts-admin.js?v=20261221-working-book"
+    src="../assets/js/offline-receipts-admin.js?v=20261221-physical-books"
   ></script>
 
 <div
