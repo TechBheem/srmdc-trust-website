@@ -666,11 +666,11 @@
     return '"' + text.replaceAll('"','""') + '"';
   }
 
-  function donorReportDownload(blob, extension) {
+  function donorReportDownload(blob, extension, name = "donation-report") {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "SRMDC-donation-report-" + new Date().toISOString().slice(0,10) + "." + extension;
+    a.download = "SRMDC-" + name + "-" + new Date().toISOString().slice(0,10) + "." + extension;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1056,7 +1056,10 @@
         .eq("village_id",village.id).order("commitment_date",{ascending:true,nullsFirst:false}).order("created_at",{ascending:true})),
       allRows(()=>client.from("village_commitment_payments")
         .select("id,village_id,commitment_id,payment_date,amount,payment_mode,reference_number,receipt_number,notes")
-        .eq("village_id",village.id).order("payment_date",{ascending:true}))
+        .eq("village_id",village.id).order("payment_date",{ascending:true})),
+      allRows(()=>client.from("offline_receipt_donation_links")
+        .select("id,donation_payment_id,offline_receipt_number")
+        .eq("village_id",village.id).eq("is_active",true))
     ]);
     if(state.currentVillage?.id!==village.id)return;
 
@@ -1147,7 +1150,15 @@
 
     if (state.currentVillage?.id !== village.id) return;
     state.donorRows = rows;
-    state.donorPayments = paymentResult.data || [];
+    const paperLinks = results[2];
+    const paperByPayment = new Map((paperLinks.data || []).map(link => [link.donation_payment_id, link.offline_receipt_number]));
+    state.donorPayments = (paymentResult.data || []).map(payment => {
+      const paperNumber = paperByPayment.get(payment.id);
+      const originalPaperNumber = payment.receipt_number?.startsWith("SRMDC-OR-") ? payment.receipt_number : null;
+      return {...payment, paper_receipt_number: paperNumber || originalPaperNumber,
+        receipt_source: paperNumber || originalPaperNumber ? "Offline paper" :
+          paperLinks.error || !payment.receipt_number ? "Unclassified" : "Digital"};
+    });
     state.donorReportVillage = village.id;
     window.SRMDCDonorReports?.refresh();
 
@@ -2767,8 +2778,9 @@ async function openTaxReportingPanel(
   }
 
   function normalizeVillageCsvHeader(value) {
-    return String(value || "")
-      .trim()
+    const header = String(value || "").trim();
+    // Telugu templates include the existing import key in parentheses.
+    return (header.match(/\(([a-z_]+)\)$/)?.[1] || header)
       .toLowerCase()
       .replace(/\s+/g, "_");
   }
@@ -2781,49 +2793,15 @@ async function openTaxReportingPanel(
   }
 
   function parseVillageImportDate(value) {
-    const raw = String(value || "").trim();
-
-    if (!raw) {
-      return null;
-    }
-
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-      return raw;
-    }
-
-    const indianDate =
-      raw.match(
-        /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/
-      );
-
-    if (!indianDate) {
-      return null;
-    }
-
-    const day =
-      String(indianDate[1]).padStart(2, "0");
-
-    const month =
-      String(indianDate[2]).padStart(2, "0");
-
-    const year = indianDate[3];
-
-    const candidate =
-      `${year}-${month}-${day}`;
-
-    const parsed =
-      new Date(`${candidate}T00:00:00`);
-
-    if (
-      Number.isNaN(parsed.getTime()) ||
-      parsed.getFullYear() !== Number(year) ||
-      parsed.getMonth() + 1 !== Number(month) ||
-      parsed.getDate() !== Number(day)
-    ) {
-      return null;
-    }
-
-    return candidate;
+    const raw = String(value ?? "").trim();
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const local = raw.match(/^(\d{1,2})([-/])(\d{1,2})\2(\d{4})$/);
+    if (!iso && !local) return null;
+    const [, year, month, day] = iso || [null, local[4], local[3], local[1]];
+    if (year === "0000") return null;
+    const date = year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0");
+    const parsed = new Date(date + "T00:00:00Z");
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
   }
 
   function formatVillageImportAmount(value) {
@@ -2972,7 +2950,7 @@ async function openTaxReportingPanel(
 
           if (!commitmentDate) {
             errors.push(
-              `Row ${rowNumber}: invalid commitment_date. Use DD/MM/YYYY or YYYY-MM-DD.`
+              `Row ${rowNumber}: invalid commitment_date. Use DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD.`
             );
             return;
           }
@@ -2988,7 +2966,7 @@ async function openTaxReportingPanel(
 
           if (!expectedPaymentDate) {
             errors.push(
-              `Row ${rowNumber}: invalid expected_payment_date. Use DD/MM/YYYY or YYYY-MM-DD.`
+              `Row ${rowNumber}: invalid expected_payment_date. Use DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD.`
             );
             return;
           }
@@ -3042,6 +3020,105 @@ async function openTaxReportingPanel(
       rows: importedRows
     };
   }
+
+  const offlinePaymentColumns = [
+    ["హామీ ఐడీ", "commitment_id"], ["దాత పేరు", "donor_name"], ["నివాసం", "residence"],
+    ["అందిన తేదీ", "payment_date"], ["అందిన మొత్తం (రూ.)", "amount"],
+    ["చెల్లింపు విధానం", "payment_mode"], ["లావాదేవీ సంఖ్య", "reference_number"],
+    ["వివరాలు", "notes"]
+  ];
+  let paymentImportBusy = false;
+
+  function exportOfflinePayments(received) {
+    if (!state.currentVillage || state.donorReportVillage !== state.currentVillage.id) {
+      alert("గ్రామ విరాళాల వివరాలు లోడ్ అయ్యే వరకు వేచి ఉండండి.");
+      return;
+    }
+    const donors = new Map(state.donorRows.map(row => [row.id, row]));
+    const headers = offlinePaymentColumns.map(([label, key]) => label + " (" + key + ")");
+    const rows = received ? state.donorPayments.map(payment => {
+      const donor = donors.get(payment.commitment_id);
+      const date = String(payment.payment_date || "").split("-").reverse().join("-");
+      return [payment.commitment_id, donor?.donor_name, donor?.residence, date, Number(payment.amount),
+        payment.payment_mode, payment.reference_number, payment.notes, payment.receipt_number,
+        payment.receipt_source, payment.paper_receipt_number];
+    }) : state.donorRows.filter(row => !row.is_cancelled && row.pending > 0)
+      .map(row => [row.id, row.donor_name, row.residence, "", "", "", "", "", row.pending]);
+    headers.push(received ? "రసీదు సంఖ్య (receipt_number)" : "అందవలసిన మొత్తం (pending_amount)");
+    if (received) headers.push("రసీదు మూలం (receipt_source)", "కాగితపు రసీదు సంఖ్య (paper_receipt_number)");
+    const csv = [headers, ...rows].map(row => row.map(donorCsvCell).join(",")).join("\r\n");
+    donorReportDownload(new Blob(["\uFEFF", csv], {type: "text/csv;charset=utf-8"}), "csv",
+      received ? "received-payments" : "offline-payment-entry");
+  }
+
+  function readOfflinePayments(csv, donors, modes) {
+    const [header = [], ...records] = parseVillageCommitmentCsv(csv);
+    const columns = header.map(normalizeVillageCsvHeader);
+    for (const key of ["commitment_id", "payment_date", "amount"]) {
+      if (columns.filter(column => column === key).length !== 1) throw Error("Missing or repeated column: " + key);
+    }
+    if (columns.includes("receipt_number")) throw Error("Use the offline entry export. The received-payments export is for reconciliation.");
+    const byId = new Map(donors.filter(row => !row.is_cancelled).map(row => [row.id, row]));
+    const balances = new Map();
+    const rows = [];
+    records.forEach((record, index) => {
+      const read = key => String(record[columns.indexOf(key)] ?? "").trim();
+      const rawDate = read("payment_date"), rawAmount = read("amount");
+      if (!rawDate && !rawAmount && !["payment_mode", "reference_number", "notes"].some(read)) return;
+      const commitmentId = read("commitment_id").toLowerCase();
+      const donor = byId.get(commitmentId);
+      const date = parseVillageImportDate(rawDate);
+      const amount = Number(rawAmount);
+      const mode = read("payment_mode"), reference = read("reference_number"), notes = read("notes");
+      if (!donor || !date || !/^\d{1,12}(?:\.\d{1,2})?$/.test(rawAmount) || amount <= 0 ||
+          (mode && !modes.includes(mode)) || reference.length > 150 || notes.length > 4000) {
+        throw Error("CSV row " + (index + 2) + ": check the commitment ID, DD-MM-YYYY date, amount and payment mode.");
+      }
+      const cents = Math.round(amount * 100);
+      const available = balances.get(commitmentId) ?? Math.round(donor.pending * 100);
+      if (cents > available) throw Error("CSV row " + (index + 2) + ": payment exceeds the pending balance for " + donor.donor_name);
+      balances.set(commitmentId, available - cents);
+      rows.push({commitment_id: commitmentId, payment_date: date, amount, payment_mode: mode,
+        reference_number: reference, notes});
+    });
+    if (!rows.length || rows.length > 100) throw Error("Enter 1–100 payments per import.");
+    return rows;
+  }
+
+  async function importOfflinePayments(file) {
+    const village = state.currentVillage;
+    if (!file || paymentImportBusy || !village || state.donorReportVillage !== village.id) return;
+    paymentImportBusy = true;
+    try {
+      if (file.size > 1024 * 1024) throw Error("Use a CSV file up to 1 MB.");
+      const modes = Array.from(el("villagePaymentMode").options, option => option.value);
+      const rows = readOfflinePayments(await file.text(), state.donorRows, modes);
+      if (state.currentVillage?.id !== village.id || state.donorReportVillage !== village.id) return;
+      const donors = new Map(state.donorRows.map(row => [row.id, row.donor_name]));
+      const preview = rows.slice(0, 10).map(row => donors.get(row.commitment_id) + " | " +
+        row.payment_date.split("-").reverse().join("-") + " | " + money.format(row.amount));
+      const total = rows.reduce((sum, row) => sum + row.amount, 0);
+      if (!confirm(village.name_telugu + "\n" + rows.length + " చెల్లింపులు • " + money.format(total) +
+        "\n\n" + preview.join("\n") + (rows.length > 10 ? "\n…" : "") + "\n\nచెల్లింపులను నమోదు చేయాలా?")) return;
+      const {data, error} = await getClient().rpc("import_village_offline_payments", {p_village_id: village.id, p_rows: rows});
+      if (error) throw Error(error.message);
+      if (state.currentVillage?.id === village.id) await loadDonors();
+      alert(data + " చెల్లింపులు నమోదయ్యాయి.");
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      paymentImportBusy = false;
+    }
+  }
+
+  el("exportReceivedPaymentsCsv").onclick = () => exportOfflinePayments(true);
+  el("exportOfflinePaymentEntryCsv").onclick = () => exportOfflinePayments(false);
+  el("importOfflinePaymentsCsv").onclick = () => el("offlinePaymentCsvFile").click();
+  el("offlinePaymentCsvFile").onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    void importOfflinePayments(file);
+  };
 
   async function importVillageCommitmentCsv(file) {
     const client = getClient();
@@ -6813,8 +6890,9 @@ The original principal will not be changed.`;
   }
 
   function templeImportNormalizeHeader(value) {
-    return String(value || "")
-      .trim()
+    const header = String(value || "").trim();
+    // Telugu templates include the existing import key in parentheses.
+    return (header.match(/\(([a-z_]+)\)$/)?.[1] || header)
       .toLowerCase()
       .replace(/\s+/g, "_");
   }

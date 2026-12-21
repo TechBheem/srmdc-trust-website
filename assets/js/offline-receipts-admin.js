@@ -1261,7 +1261,7 @@
 
     if (!modal || !select) return;
 
-    const reserved = state.rows.filter(
+    const reserved = workingRows().filter(
       (row) => statusValue(row) === "RESERVED"
     );
 
@@ -1279,6 +1279,7 @@
     const form = el("offlineReceiptEntryForm");
 
     form?.reset();
+    void loadDonationTargets();
 
     showEntryMessage("");
 
@@ -1317,13 +1318,13 @@
   function collectPreviewForm() {
     const receiptId = field("offlineReceiptNumber");
 
-    const receipt = state.rows.find(
+    const receipt = workingRows().find(
       (row) => safe(row.id) === receiptId
     );
 
     if (!receipt) {
       throw new Error(
-        "Please select a RESERVED receipt number."
+        "Select a reserved receipt from the working book."
       );
     }
 
@@ -1418,6 +1419,77 @@
       signatory:
         field("offlineReceiptSignatory")
     };
+  }
+
+  let donationTargetRequest = 0;
+
+  async function loadDonationTargets() {
+    const request = ++donationTargetRequest;
+    const village = currentVillage()?.id;
+    const select = el("offlineDonationTarget");
+    const mode = field("offlineDonationPosting");
+    el("offlineDonationTargetLabel").hidden = mode === "new";
+    select.replaceChildren(new Option("Select a record", ""));
+    if (!village || mode === "new") return;
+    select.disabled = true;
+    const db = client();
+    if (!db) { select.disabled = false; return; }
+    const columns = mode === "payment"
+      ? "id,payment_date,amount,receipt_number,village_commitments!inner(donor_name)"
+      : "id,donor_name,residence,committed_amount";
+    const table = mode === "payment" ? "village_commitment_payments" : "village_commitments";
+    try {
+      for (let offset = 0; ; offset += 500) {
+        let query = db.from(table).select(columns).eq("village_id", village);
+        if (mode !== "payment") query = query.eq("is_cancelled", false);
+        const {data, error} = await query.order("id").range(offset, offset + 499);
+        if (request !== donationTargetRequest || currentVillage()?.id !== village) return;
+        if (error) throw error;
+        for (const row of data || []) {
+          const label = mode === "payment"
+            ? [row.village_commitments?.donor_name, row.payment_date, "₹" + row.amount, row.receipt_number]
+            : [row.donor_name, row.residence, "₹" + row.committed_amount];
+          select.add(new Option(label.filter(Boolean).join(" · "), row.id));
+        }
+        if ((data || []).length < 500) break;
+      }
+    } catch (error) {
+      if (request === donationTargetRequest) showEntryMessage(error.message);
+    } finally {
+      if (request === donationTargetRequest) select.disabled = false;
+    }
+  }
+
+  async function postPaperDonation() {
+    const button = el("offlineDonationPost");
+    const form = el("offlineReceiptEntryForm");
+    if (!form.reportValidity() || button.disabled) return;
+    try {
+      const data = collectPreviewForm();
+      const mode = field("offlineDonationPosting");
+      const target = field("offlineDonationTarget");
+      if (data.fundType !== "Village Donation") throw Error("Select Village Donation to post to the donations ledger.");
+      if (mode !== "new" && !target) throw Error("Select the matching commitment or payment.");
+      const action = mode === "payment" ? "Link the existing payment" : "Post a new payment";
+      if (!confirm(action + " for " + data.donorName + " (₹" + data.amount + "), receipt " + data.receipt.receipt_number + "?")) return;
+      button.disabled = true;
+      const {error} = await client().rpc("post_paper_village_donation", {
+        p_receipt_id: data.receipt.id, p_commitment_id: mode === "commitment" ? target : null,
+        p_payment_id: mode === "payment" ? target : null,
+        p_details: {donor: data.donorName, date: data.receiptDate, amount: data.amount,
+          honorific: data.honorific, pan: data.pan, address: data.address, mobile: data.mobile,
+          purpose: data.purpose, mode: data.paymentMode, words: data.amountWords, reference: data.reference,
+          remarks: data.remarks, collector: data.receivedBy, signatory: data.signatory}
+      });
+      if (error) throw error;
+      closeOfflineReceiptEntry();
+      await load();
+      alert("Paper receipt issued and linked to the Donations ledger.");
+    } catch (error) {
+      showEntryMessage(error.message);
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function previewValue(value) {
@@ -4812,6 +4884,9 @@ const nonReserved =
           closeOfflineReceiptPreview
         );
       });
+
+    el("offlineDonationPosting")?.addEventListener("change", loadDonationTargets);
+    el("offlineDonationPost")?.addEventListener("click", postPaperDonation);
 
     el("offlineReceiptEntryForm")
       ?.addEventListener(
