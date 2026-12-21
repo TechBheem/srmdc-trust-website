@@ -1779,6 +1779,13 @@
         </section>
 
         <section id="villagePaymentsView" class="village-donor-register-card" role="tabpanel" aria-labelledby="villagePaymentsTab" tabindex="0" hidden>
+          <div class="village-admin-actions" lang="te">
+            <button type="button" id="exportReceivedPaymentsCsv">అందిన చెల్లింపులు — CSV ఎగుమతి</button>
+            <button type="button" id="exportOfflinePaymentEntryCsv">ఆఫ్‌లైన్ నమోదు — CSV ఎగుమతి</button>
+            <button type="button" id="importOfflinePaymentsCsv">ఆఫ్‌లైన్ చెల్లింపులు — CSV దిగుమతి</button>
+            <input type="file" id="offlinePaymentCsvFile" accept=".csv,text/csv" hidden>
+          </div>
+          <p class="village-admin-note" lang="te">ఎగుమతి చేసిన ఫైలులో చెల్లింపు తేదీ (DD-MM-YYYY), మొత్తం, విధానం, లావాదేవీ సంఖ్య, వివరాలు నమోదు చేయండి. హామీ ఐడీని మార్చవద్దు.</p>
           <div id="vrDonorPayments" class="vr-report"></div>
         </section>
 
@@ -2615,8 +2622,9 @@
 
 
   <script
-    src="../assets/js/village-admin.js?v=20261212-portal-share"
+    src="../assets/js/village-admin.js?v=20261221-paper-posting"
   ></script>
+  <script src="../assets/js/village-telugu-csv-templates.js?v=20261221-offline-payments"></script>
   <script src="../assets/js/village-payment-requests.js?v=20261212-payment-requests-name"></script>
   <script src="../assets/js/village-admin-notifications.js?v=20261210-phase28b2d"></script>
   <script src="../assets/js/village-report-engine.js?v=20261210-phase28b2d"></script>
@@ -2624,7 +2632,7 @@
   <script src="../assets/js/village-overview-admin.js?v=20261210-phase28b2e"></script>
   <script src="../assets/js/village-media-admin.js?v=20261210-phase28b2d"></script>
   <script src="../assets/js/village-temple-reports.js?v=20261210-phase28b2d"></script>
-  <script src="../assets/js/village-donor-reports.js?v=20261210-phase28b2d"></script>
+  <script src="../assets/js/village-donor-reports.js?v=20261221-paper-posting"></script>
   <script src="../assets/js/village-activities-admin.js?v=20261210-phase28b2d"></script>
   <script src="../assets/js/village-expenses-admin.js?v=20261210-phase28b2d"></script>
   <script src="../assets/js/village-expense-bill-assistant.js?v=20261210-phase28b2d"></script>
@@ -2891,6 +2899,20 @@
 
         </div>
 
+        <div class="offline-receipt-form-grid">
+          <label><span>Village donation posting</span>
+            <select id="offlineDonationPosting">
+              <option value="commitment">Add payment to an existing commitment</option>
+              <option value="payment">Link an already recorded payment</option>
+              <option value="new">Create a commitment and payment for a new donor</option>
+            </select>
+          </label>
+          <label id="offlineDonationTargetLabel"><span>Commitment or payment</span>
+            <select id="offlineDonationTarget"><option value="">Select a record</option></select>
+          </label>
+          <button type="button" id="offlineDonationPost">Issue receipt &amp; post to Donations</button>
+        </div>
+
         <div class="offline-receipt-form-actions">
           <button
             type="button"
@@ -2909,8 +2931,7 @@
         </div>
 
         <p class="offline-receipt-preview-warning">
-          Preview only. No receipt will be issued and no database
-          record will be changed at this stage.
+          Preview shows the receipt. Issue receipt &amp; post to Donations saves a Village Donation.
         </p>
       </form>
     </section>
@@ -2986,7 +3007,7 @@
   </div>
 
   <script
-    src="../assets/js/offline-receipts-admin.js?v=20261210-phase28b2d"
+    src="../assets/js/offline-receipts-admin.js?v=20261221-working-book"
   ></script>
 
 <div

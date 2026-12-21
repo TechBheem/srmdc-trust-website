@@ -22,7 +22,7 @@
     const all=[...other.filter(r=>r.category==="Land"),...cashRows,...other.filter(r=>r.category!=="Land")];
     combined?.update(combined.filter(all,x=>x),!!cash&&!!non,false,name);
     const byId=new Map(live.map(r=>[r.id,r]));
-    const paymentRows=(cash?.payments||[]).filter(p=>byId.has(p.commitment_id)).map(p=>({name:byId.get(p.commitment_id).donor_name,residence:byId.get(p.commitment_id).residence,start:p.payment_date,amount:Number(p.amount)}));
+    const paymentRows=(cash?.payments||[]).filter(p=>byId.has(p.commitment_id)).map(p=>({name:byId.get(p.commitment_id).donor_name,residence:byId.get(p.commitment_id).residence,start:p.payment_date,amount:Number(p.amount),receiptSource:p.receipt_source,receiptNumber:p.paper_receipt_number||p.receipt_number}));
     payments?.update(payments.filter(paymentRows,x=>x),!!cash,false,name);
   }
   combined=engine.mount("vrDonorCombined",{id:"donations",title:"Donation Register Report",cols,categories:{...cats,allOther:"All other donations"},categoryMatch:(r,k)=>k==="allOther"?r.category!=="Land"&&r.category!=="Cash":r.category===cats[k],sections:[
@@ -30,7 +30,7 @@
     {title:{en:"Cash donations",te:"నగదు విరాళాలు"},match:g=>g===1,keys:["name","residence","start","receivedDate","pledged","received","due","status"],totals:true},
     {title:{en:"Other donations",te:"ఇతర విరాళాలు"},match:g=>g===2,keys:["name","category","purpose","start","receivedDate","quantity","receivedQuantity","status"],totals:false}
   ],dateFilter:true,dateLabel:"Pledged date",filters:[search,status,...dateFilters,...amt],groupOrder:r=>r.category==="Land"?0:r.category==="Cash"?1:2},refresh);
-  payments=engine.mount("vrDonorPayments",{id:"donation-payments",title:"Donation Payment History",cols:[{key:"name",label:"Donor",width:2.9},{key:"residence",label:"Residence",width:1.35},{key:"start",label:"Payment date",type:"date"},{key:"amount",label:"Payment (₹)",type:"money",sum:true,compact:true,width:1.6}],dateFilter:true,dateLabel:"Payment date",filters:[search]},refresh);
+  payments=engine.mount("vrDonorPayments",{id:"donation-payments",title:"Donation Payment History",cols:[{key:"name",label:"Donor",width:2.9},{key:"residence",label:"Residence",width:1.35},{key:"start",label:"Payment date",type:"date"},{key:"amount",label:"Payment (₹)",type:"money",sum:true,compact:true,width:1.6},{key:"receiptSource",label:"Receipt source"},{key:"receiptNumber",label:"Receipt number"}],dateFilter:true,dateLabel:"Payment date",filters:[search]},refresh);
   const note=document.createElement("p");note.textContent="Independent report filters. Land → Cash → Other; cash totals exclude non-monetary quantities. Received date means last recorded receipt. Use Payment history for actual date-wise collections. Recycle Bin records are excluded.";
   document.getElementById("vrDonorCombined")?.prepend(note);
   window.SRMDCDonorReports={refresh,openPayments:scope=>payments?.openSource(scope)};refresh();
