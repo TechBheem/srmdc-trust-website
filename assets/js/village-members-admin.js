@@ -8,14 +8,16 @@
   dialog.innerHTML = `
     <style>
       .srmdc-access-dialog{box-sizing:border-box;width:min(900px,94vw);max-height:85vh;overflow:auto;
-        border:1px solid #c7b887;border-radius:16px;padding:0;background:#fffcf5;color:#234436}
+        border:1px solid #c7b887;border-radius:16px;padding:0;background:#fffcf5;color:#234436;
+        box-shadow:0 20px 55px rgb(20 48 37 / 20%)}
+      .srmdc-access-dialog::backdrop{background:rgb(19 33 26 / 42%)}
       .srmdc-access-dialog [hidden]{display:none!important}
       .srmdc-access-dialog header{position:sticky;top:0;z-index:1;background:#184b37;color:#fff;
-        display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px clamp(12px,3vw,26px)}
+        display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:16px clamp(12px,3vw,26px)}
       .srmdc-access-dialog h2,.srmdc-access-dialog h3{margin:0;color:inherit}
       .srmdc-access-dialog header p{margin:4px 0 0;color:#f4da9e;font-size:.875rem}
       .srmdc-access-body{padding:clamp(12px,3vw,26px)}
-      .srmdc-access-dialog form{padding:14px;border:1px solid #ded5bd;border-radius:12px;background:#fff}
+      .srmdc-access-dialog form{margin:0;padding:14px;border:1px solid #ded5bd;border-radius:12px;background:#fff}
       .srmdc-access-dialog label{display:block;font-weight:700;margin:0 0 5px}
       .srmdc-access-dialog input{box-sizing:border-box;width:100%;margin:0}
       .srmdc-access-actions,.srmdc-access-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -31,6 +33,62 @@
       .srmdc-access-pill{display:inline-block;padding:3px 8px;border-radius:8px;background:#eaf4eb;
         color:#204c37;font-size:.85rem;font-weight:650}
       .srmdc-access-pill[data-tone=muted]{color:#654b27;background:#f8ecd6}
+      .srmdc-access-dialog select,
+      .srmdc-access-dialog textarea {
+        box-sizing: border-box;
+        max-width: 100%;
+        margin: 0;
+        border: 1px solid #d1c9b8;
+        border-radius: 8px;
+        background: #fff;
+        color: #234436;
+        font: inherit;
+      }
+      .srmdc-access-dialog select {
+        min-height: 40px;
+        padding: 7px 12px;
+      }
+      .srmdc-access-dialog textarea {
+        width: 100%;
+        padding: 10px 12px;
+        resize: vertical;
+      }
+      .srmdc-access-dialog :is(button, input, select, textarea, [tabindex]):focus-visible {
+        outline: 2px solid #23734f;
+        outline-offset: 2px;
+      }
+      .srmdc-access-dialog button:disabled {
+        opacity: .5;
+        cursor: default;
+      }
+      .srmdc-review-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid #ded5bd;
+        border-radius: 10px;
+        background: #f5f2e8;
+      }
+      .srmdc-review-toolbar select { width: min(245px, 100%); }
+      .srmdc-access-dialog td .srmdc-access-actions { margin: 0; }
+      .srmdc-access-dialog .srmdc-review-remove {
+        border-color: #d8b5ad;
+        background: #fff6f2;
+        color: #7a2e24;
+      }
+      .srmdc-access-dialog .srmdc-review-restore {
+        border-color: #b5d3bf;
+        background: #eef7ef;
+        color: #215637;
+      }
+      @media (max-width: 540px) {
+        .srmdc-access-dialog { max-height: 90dvh; }
+        .srmdc-review-toolbar > div { flex: 1 1 175px; }
+        .srmdc-review-toolbar select { width: 100%; }
+        .srmdc-access-dialog th, .srmdc-access-dialog td { padding: 8px; }
+      }
       .srmdc-access-dialog [role=status]:empty{display:none}
     </style>
     <header>
@@ -71,7 +129,16 @@
       </section>
       <section id="srmdc-pending" hidden>
         <p>After the user confirms their email, use Activate verified account to grant village access.</p>
-        <button type="button" class="secondary-button" data-refresh-pending>Refresh</button>
+        <div class="srmdc-review-toolbar">
+          <div>
+            <label for="signupReviewView">Show signups</label>
+            <select id="signupReviewView">
+              <option value="pending">Pending review</option>
+              <option value="removed">Removed from review</option>
+            </select>
+          </div>
+          <button type="button" class="secondary-button" data-refresh-pending>Refresh</button>
+        </div>
         <div class="srmdc-access-scroll" tabindex="0" role="region" aria-label="Pending verification table">
           <table aria-label="Latest pending website signups"><thead><tr><th scope="col">Email</th><th scope="col">Signed up</th><th scope="col">Action</th></tr></thead>
           <tbody class="pending-list"></tbody></table>
@@ -85,7 +152,7 @@
         <input id="bulkMembershipFile" type="file" accept=".csv,text/csv"></p>
         <label for="bulkMembershipEmails">Email addresses or user IDs (one per line)</label>
         <p>User IDs from the report can be used for removal, including members without an email address.</p>
-        <textarea id="bulkMembershipEmails" rows="5" style="width:100%;box-sizing:border-box"></textarea>
+        <textarea id="bulkMembershipEmails" rows="5"></textarea>
         <div class="srmdc-access-actions">
           <button type="button" class="secondary-button" data-bulk-preview>Preview</button>
           <button type="button" class="secondary-button" data-bulk-apply disabled>Apply to ready accounts</button>
@@ -108,18 +175,20 @@
   const pending = dialog.querySelector('.pending-list');
   const pendingStatus = dialog.querySelector('[data-pending-status]');
   let pendingGeneration = 0;
-  let resendInProgress = false;
+  let pendingActionInProgress = false;
+  const signupReviewView = dialog.querySelector('#signupReviewView');
   const signupDate = new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium', timeZone: 'Asia/Kolkata'
   });
 
   async function loadPending() {
-    if (resendInProgress) return;
+    if (pendingActionInProgress) return;
     const token = ++pendingGeneration;
     pending.replaceChildren();
-    pendingStatus.textContent = 'Loading pending signups…';
+    const removed = signupReviewView.value === 'removed';
+    pendingStatus.textContent = 'Loading signups…';
     try {
-      const { data, error } = await client().rpc('phase28c_pending_signups');
+      const { data, error } = await client().rpc(removed ? 'phase28c_removed_signups' : 'phase28c_pending_signups');
       if (token !== pendingGeneration || !dialog.open) return;
       if (error) throw error;
       for (const account of data || []) {
@@ -129,23 +198,67 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'secondary-button';
+        if (removed) {
+          button.classList.add('srmdc-review-restore');
+          button.textContent = 'Restore to review';
+          button.setAttribute('aria-label', 'Restore ' + account.email + ' to review');
+          button.onclick = () => changeSignupReview(account, true);
+          row.insertCell().append(button);
+          continue;
+        }
         button.disabled = Date.parse(account.retry_at) > Date.now();
         button.textContent = button.disabled ? 'Retry after cooldown' : 'Resend confirmation';
         button.setAttribute('aria-label', button.textContent + ' for ' + account.email);
         button.onclick = () => resendConfirmation(account, button);
-        row.insertCell().append(button);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'secondary-button srmdc-review-remove';
+        remove.textContent = 'Remove from review';
+        remove.setAttribute('aria-label', 'Remove ' + account.email + ' from review');
+        remove.onclick = () => changeSignupReview(account, false);
+        const actions = document.createElement('div');
+        actions.className = 'srmdc-access-actions';
+        actions.append(button, remove);
+        row.insertCell().append(actions);
       }
-      pendingStatus.textContent = pending.rows.length ? '' : 'No pending website signups.';
+      pendingStatus.textContent = pending.rows.length ? '' : removed ? 'No removed signups awaiting verification.' : 'No pending website signups.';
     } catch {
-      if (token === pendingGeneration && dialog.open) pendingStatus.textContent = 'Pending signups unavailable or access denied.';
+      if (token === pendingGeneration && dialog.open) pendingStatus.textContent = 'Signup review list unavailable or access denied.';
     }
   }
 
-  async function resendConfirmation(account, button) {
-    if (resendInProgress || !dialog.open || !confirm('Resend signup confirmation to ' + account.email + '?')) return;
+  async function changeSignupReview(account, restore) {
+    if (pendingActionInProgress || !dialog.open) return;
+    const prompt = restore
+      ? 'Restore ' + account.email + ' to village review?'
+      : 'Remove ' + account.email + ' from village review? Their website account will still be available.';
+    if (!confirm(prompt)) return;
     const token = pendingGeneration;
-    resendInProgress = true;
+    pendingActionInProgress = true;
+    signupReviewView.disabled = true;
+    pendingStatus.textContent = restore ? 'Restoring signup to review…' : 'Removing signup from review…';
+    try {
+      const rpc = restore ? 'phase28c_restore_signup_to_review' : 'phase28c_remove_signup_from_review';
+      const { error } = await client().rpc(rpc, { p_target: account.user_id });
+      if (error) throw error;
+    } catch {
+      if (token === pendingGeneration && dialog.open) {
+        pendingStatus.textContent = 'The change could not be confirmed. Refresh and try again.';
+      }
+      return;
+    } finally {
+      pendingActionInProgress = false;
+      signupReviewView.disabled = false;
+    }
+    if (token === pendingGeneration && dialog.open) await loadPending();
+  }
+
+  async function resendConfirmation(account, button) {
+    if (pendingActionInProgress || !dialog.open || !confirm('Resend signup confirmation to ' + account.email + '?')) return;
+    const token = pendingGeneration;
+    pendingActionInProgress = true;
     button.disabled = true;
+    signupReviewView.disabled = true;
     pendingStatus.textContent = 'Requesting confirmation email…';
     try {
       const { error } = await client().functions.invoke('village-invite', {
@@ -161,10 +274,12 @@
         pendingStatus.textContent = 'Resend could not be confirmed. Refresh to check eligibility and wait before retrying.';
       }
     } finally {
-      resendInProgress = false;
+      pendingActionInProgress = false;
+      signupReviewView.disabled = false;
     }
   }
 
+  signupReviewView.onchange = loadPending;
   dialog.querySelector('[data-refresh-pending]').onclick = loadPending;
   const bulkAction = dialog.querySelector('#bulkMembershipAction');
   const bulkFile = dialog.querySelector('#bulkMembershipFile');
@@ -403,7 +518,7 @@
   };
   form.onsubmit=e=>{e.preventDefault();change(email.value.trim(),true);};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{resetBulk();bulkEmails.value='';bulkAction.value='activate';generation++;pendingGeneration++;pending.replaceChildren();pendingStatus.textContent='';village=null;list.replaceChildren();form.reset();search.value='';views[0].click();});
+  dialog.addEventListener('close',()=>{resetBulk();bulkEmails.value='';bulkAction.value='activate';generation++;pendingGeneration++;signupReviewView.value='pending';pending.replaceChildren();pendingStatus.textContent='';village=null;list.replaceChildren();form.reset();search.value='';views[0].click();});
   trigger.addEventListener('click',()=>{if(!dialog.open){dialog.showModal();load();}});
   client()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&dialog.open)dialog.close();});
 })();
