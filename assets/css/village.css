@@ -493,6 +493,71 @@ tbody tr:hover {
   gap: 18px;
 }
 
+.village-document-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #d9d3bd;
+  border-radius: 12px;
+  background: #fffdf6;
+}
+
+.village-document-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 16px;
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+}
+
+.village-document-list > li + li {
+  border-top: 1px solid #d9d3bd;
+}
+
+.village-document-list h3,
+.village-document-list p {
+  margin: 0;
+}
+
+.village-document-list p,
+.village-document-list details {
+  color: var(--village-muted);
+  margin-top: 4px;
+}
+
+.village-document-list summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.village-document-list button {
+  padding: 7px 12px;
+  border: 1px solid #236048;
+  border-radius: 6px;
+  background: #fffdf6;
+  color: #174b37;
+  font: inherit;
+  cursor: pointer;
+}
+
+.village-document-list [role="status"] {
+  grid-column: 1 / -1;
+}
+
+.village-document-list [role="status"]:empty {
+  margin: 0;
+  height: 0;
+  position: absolute;
+}
+
+@media (max-width: 480px) {
+  .village-document-list > li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+
 .empty-panel {
   padding: 30px;
   text-align: center;

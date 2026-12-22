@@ -34,13 +34,19 @@
         return;
       }
 
-      documentsGrid.replaceChildren(...data.map(row => {
-        const card = documentElement("article", "");
-        card.className = "empty-panel";
-        card.append(documentElement("h3", row.title));
+      const list = documentElement("ul", "");
+      list.className = "village-document-list";
+      for (const row of data) {
+        const item = documentElement("li", "");
+        const summary = documentElement("div", "");
+        summary.append(documentElement("h3", row.title));
         const details = [row.category, row.document_date?.split("-").reverse().join("/")].filter(Boolean);
-        if (details.length) card.append(documentElement("p", details.join(" · ")));
-        if (row.description) card.append(documentElement("p", row.description));
+        if (details.length) summary.append(documentElement("p", details.join(" · ")));
+        if (row.description) {
+          const description = documentElement("details", "");
+          description.append(documentElement("summary", "వివరణ"), documentElement("p", row.description));
+          summary.append(description);
+        }
         const view = documentElement("button", "పత్రం చూడండి");
         const status = documentElement("p", "");
         status.setAttribute("role", "status");
@@ -67,9 +73,10 @@
             view.disabled = false;
           }
         };
-        card.append(view, status);
-        return card;
-      }));
+        item.append(summary, view, status);
+        list.append(item);
+      }
+      documentsGrid.replaceChildren(list);
     } catch {
       if (load === documentLoad && memberVillage) {
         documentsGrid.replaceChildren(documentElement("p", "పత్రాలు లోడ్ కాలేదు. గ్రామ పత్రాల ట్యాబ్‌ను మళ్లీ తెరవండి."));
