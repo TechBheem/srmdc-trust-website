@@ -2882,3 +2882,79 @@ body.srmdc-financial-detail-modal-open {
     padding: 14px 17px;
   }
 }
+
+/* SRMDC_PHASE2D3_DONOR_FULL_WIDTH */
+#donorProfileView #donorList:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+#donorProfileView #donorList[hidden] {
+  display: none !important;
+}
+#donorProfileView #donorList > * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+#donorProfileView #donorList > .srmdc-finance-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  margin: 0 !important;
+  align-items: stretch;
+}
+#donorProfileView #donorList > .srmdc-finance-summary > div {
+  padding: 16px 18px;
+  min-width: 0;
+  height: auto;
+  background: linear-gradient(135deg, #fffdf7, #fbefcf);
+  border-color: #d8b66b;
+  border-radius: 12px;
+}
+#donorProfileView #donorList > .srmdc-finance-summary > div:last-child {
+  background: linear-gradient(135deg, #fff8e5, #f3e2b4);
+  border-color: #b98c32;
+}
+#donorProfileView #donorList > .srmdc-finance-summary strong {
+  font-size: clamp(1.15rem, 2vw, 1.65rem);
+  overflow-wrap: anywhere;
+  margin-bottom: 5px;
+}
+#donorProfileView #donorList > p.muted {
+  margin: 0;
+  line-height: 1.45;
+}
+#donorProfileView #donorList .srmdc-donor-list-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+#donorProfileView #donorList .srmdc-donor-list-table {
+  width: 100%;
+  min-width: 820px;
+}
+#donorProfileView #donorList .srmdc-donor-list-table :is(th,td) {
+  padding: 11px 10px !important;
+  vertical-align: middle;
+}
+#donorProfileView #donorList .srmdc-donor-list-table td:first-child {
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+#donorProfileView #donorList .srmdc-donor-list-table td:nth-child(2),
+#donorProfileView #donorList .srmdc-donor-list-table td:nth-child(5) {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  #donorProfileView #donorList > .srmdc-finance-summary {
+    grid-template-columns: 1fr;
+  }
+  #donorProfileView #donorList > .srmdc-finance-summary > div {
+    padding: 12px 14px;
+  }
+}
+/* End SRMDC_PHASE2D3_DONOR_FULL_WIDTH */

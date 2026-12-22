@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>గ్రామ నివేదిక • WhatsApp / PDF</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#382821;background:#f7f0e2;font-family:"Nirmala UI","Noto Sans Telugu","Noto Sans Telugu UI","Segoe UI",sans-serif}
+[hidden]{display:none!important}.wa-tools{position:sticky;top:0;background:#fffaf0;border-bottom:1px solid #d8b46a;z-index:2;padding:12px 16px;box-shadow:0 4px 15px #51321a15}
+.wa-tools h1{font-size:19px;margin:0 0 8px;color:#751e28}.wa-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;font-size:14px;padding:9px 13px;border:1px solid #b38a45;border-radius:8px;background:#fffdf6;color:#70222a;cursor:pointer}button.primary{background:#751e28;color:#fff}button.share{background:#245d40;color:#fff}button:disabled{opacity:.55;cursor:wait}button:focus-visible,select:focus-visible{outline:3px solid #cd9a3c;outline-offset:2px}
+#status{font-size:14px;margin:9px 0 0;color:#59452c;min-height:1.5em}#pages{padding:18px 10px 28px;display:flex;flex-direction:column;align-items:center;gap:16px}.wa-frame{position:relative;overflow:hidden;box-shadow:0 3px 18px #573c1e25;background:white}
+.wa-page{width:794px;height:1122px;padding:23px;display:flex;flex-direction:column;background:#fffdf7;color:#362819;overflow:hidden;font-size:16px;line-height:1.35;border:0;transform-origin:top left;text-align:left}
+.wa-header{display:flex;align-items:center;justify-content:space-between;background:#fbefd1;border:1px solid #c59842;border-radius:8px;padding:7px 14px;gap:12px;flex:none}
+.wa-header img{width:65px;height:65px;object-fit:contain}.wa-brand{font-weight:800;font-size:25px;color:#8b2526;line-height:1.2}.wa-sub{font-size:15px;font-weight:600;color:#2f6648}.wa-title{font-size:21px;font-weight:800;color:#79232a;margin:7px 0 1px}.wa-meta{font-size:12px;color:#6e5c46;margin-bottom:7px}
+.wa-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 7px;flex:none}.wa-stat{background:#f8edcf;border:1px solid #d5b46d;border-radius:5px;padding:4px 8px}.wa-stat span{display:block;font-size:12px;color:#6c5439}.wa-stat strong{font-size:19px;color:#79232a;display:block;overflow-wrap:anywhere}
+.wa-content{display:flex;flex:1;min-height:0;flex-direction:column;gap:7px}
+.wa-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;line-height:1.23;flex:none;font-variant-numeric:tabular-nums}
+.wa-table th,.wa-table td{border:1px solid #d9c89f;padding:4px 5px;vertical-align:middle;overflow-wrap:anywhere}
+.wa-table th.wa-group{background:#efdba6;color:#73242a;text-align:left;font-size:14px;font-weight:800;padding:4px 7px}
+.wa-table .wa-column-head th{font-size:12.5px;background:#f7ecd0;color:#69312a;font-weight:700;text-align:center}
+.wa-table tbody tr:nth-child(even){background:#fbf4e3}
+.wa-table td.name{font-weight:600;text-align:left}
+.wa-table td.money{text-align:right;white-space:normal;font-weight:600;letter-spacing:-.2px}
+.wa-table td.number,.wa-table td.date,.wa-table td.state{text-align:center}
+.wa-table td.date{font-size:12.5px}.wa-table td.state{font-size:12px}
+.wa-table td.received{color:#255b3e}.wa-table td.due{color:#7a242a}
+.wa-temple{font-size:13px}.wa-temple th,.wa-temple td{padding:4px 3px}
+.wa-footer{margin-top:7px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-top:1px solid #c59842;padding-top:4px;font-size:11px;color:#69553c;flex:none}.wa-count{white-space:nowrap}.wa-note{font-size:11px;color:#6d604c}
+@media print{@page{size:A4 portrait;margin:0}body{background:white}.wa-tools{display:none!important}#pages{display:block;padding:0}.wa-frame{width:210mm!important;height:296.8mm!important;overflow:visible;box-shadow:none;break-after:page;page-break-after:always}.wa-frame:last-child{break-after:auto;page-break-after:auto}.wa-page{width:210mm!important;height:296.8mm!important;transform:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<script defer src="../assets/js/vendor/html2pdf.bundle.min.js"></script>
+<script defer src="../assets/js/village-whatsapp-report.js?v=20261222-phase2e-exportfix"></script>
+</head>
+<body>
+<header class="wa-tools">
+<h1 id="heading">WhatsApp నివేదిక</h1>
+<div class="wa-actions">
+<button id="print" type="button" disabled>Print / Save PDF</button>
+<button id="pdf" class="primary" type="button" disabled>Download PDF</button>
+<button id="sharePdf" class="share" type="button" disabled>Share PDF</button>
+<label for="page">PNG పేజీ</label><select id="page" disabled></select>
+<button id="png" type="button" disabled>Download PNG</button>
+<button id="sharePng" class="share" type="button" disabled>Share PNG</button>
+<button id="close" type="button">Close</button>
+</div>
+<p id="status" role="status" aria-live="polite">నివేదిక సిద్ధం అవుతోంది…</p>
+</header>
+<main id="pages"></main>
+</body>
+</html>

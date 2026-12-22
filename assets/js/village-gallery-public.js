@@ -2,7 +2,7 @@
  "use strict";
  const root=document.getElementById("galleryGrid"),cfg=window.SRMDC_SUPABASE_CONFIG;
  if(!root||!cfg||!window.supabase)return;
- const client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{storageKey:"srmdc-public-gallery",persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
  const btn=(text,fn)=>{const b=el("button",text);b.type="button";b.onclick=fn;return b;};
  const date=s=>s?String(s).slice(0,10).split("-").reverse().join("/"):"";
@@ -32,6 +32,8 @@
  if(sharing&&navigator.canShare?.({files:[file]})){prepared={id:r.media_id,file};notice.textContent="Ready. Tap Share / WhatsApp again and choose WhatsApp.";return;}
  const local=URL.createObjectURL(blob),a=el("a");a.href=local;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(local),1000);notice.textContent=sharing?"File downloaded. Attach it manually in WhatsApp.":"File downloaded.";
  }catch(e){if(e.name!=="AbortError")notice.textContent="Unable to share/download. Please retry.";}}
- async function load(){const token=++generation;if(dialog.open)dialog.close();root.replaceChildren(el("p","గ్యాలరీ లోడ్ అవుతోంది…"));try{const {data,error}=await client.rpc("phase27f4_public_gallery",{p_slug:"bodabanda"});if(token!==generation)return;if(error)throw error;const groups=new Map();for(const row of data||[]){if(!groups.has(row.event_id))groups.set(row.event_id,{rows:[]});groups.get(row.event_id).rows.push(row);}albums=[...groups.values()];if(!albums.length){root.replaceChildren(el("p","ప్రచురించిన ఫోటోలు ఇంకా లేవు."));return;}showAlbums();window.scrollTo({top:0,behavior:"instant"});}catch{if(token===generation)root.replaceChildren(el("p","గ్యాలరీ ప్రస్తుతం అందుబాటులో లేదు."));}}
+ async function load(options={}){const token=++generation;if(dialog.open)dialog.close();root.replaceChildren(el("p","గ్యాలరీ లోడ్ అవుతోంది…"));try{const {data,error}=await client.rpc("phase27f4_public_gallery",{p_slug:"bodabanda"});if(token!==generation)return;if(error)throw error;const groups=new Map();for(const row of data||[]){if(!groups.has(row.event_id))groups.set(row.event_id,{rows:[]});groups.get(row.event_id).rows.push(row);}albums=[...groups.values()];if(!albums.length){root.replaceChildren(el("p","ప్రచురించిన ఫోటోలు ఇంకా లేవు."));return;}showAlbums();if(options.scroll!==false)window.scrollTo({top:0,behavior:"instant"});}catch{if(token===generation)root.replaceChildren(el("p","గ్యాలరీ ప్రస్తుతం అందుబాటులో లేదు."));}}
+ // Refresh bridge for the existing village module; keep the production gallery.
+ window.SRMDCVillageGallery={refresh:()=>load({scroll:false})};
  document.querySelectorAll('[data-section="gallery"],[data-open="gallery"]').forEach(b=>b.addEventListener("click",load));
 })();

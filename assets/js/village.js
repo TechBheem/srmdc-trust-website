@@ -4,13 +4,13 @@
 
   const gate=document.getElementById("villageGate"),portal=document.getElementById("villagePortal"),form=document.getElementById("villagePinForm"),pin=document.getElementById("villagePin"),email=document.getElementById("villageEmail"),message=document.getElementById("pinMessage"),logout=document.getElementById("villageLogout");
   const config=window.SRMDC_SUPABASE_CONFIG;
-  const memberClient=window.supabase&&config?window.supabase.createClient(config.url,config.publishableKey,{auth:{storageKey:"srmdc-village-member-auth",persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}):null;
-  let memberVillage=null,loginBusy=false;
+  const memberClient=window.supabase&&config?window.supabase.createClient(config.url,config.publishableKey,{auth:{storageKey:"srmdc-village-member-auth",persistSession:true,storage:window.sessionStorage,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+  let memberVillage=null,loginBusy=false,accessGeneration=0;
   const notices=window.SRMDCMemberNotices?.(memberClient,openSection);
   if(memberClient) window.srmdcPasswordControls(memberClient, form, pin, logout);
-  sessionStorage.removeItem("mana-bodabanda-access");
+  try { sessionStorage.removeItem("mana-bodabanda-access"); } catch {}
   function showPortal(){gate.classList.add("hidden");portal.classList.remove("hidden");}
-  function showGate(){notices?.stop();portal.classList.add("hidden");gate.classList.remove("hidden");pin.value="";}
+  function showGate(){documentLoad++;notices?.stop();portal.classList.add("hidden");gate.classList.remove("hidden");pin.value="";}
   async function memberReport(kind){if(!memberClient||!memberVillage)return {data:null,error:{message:"Village login required"}};return memberClient.rpc("phase28_member_report",{p_kind:kind});}
   const documentsGrid = document.getElementById("documentsGrid");
   let documentLoad = 0;
@@ -86,6 +86,7 @@
 
   function openSection(sectionId) {
     if (sectionId === "documents") loadVillageDocuments();
+    if (memberVillage) { try { sessionStorage.setItem("srmdc-village-section", sectionId); } catch {} }
     document
       .querySelectorAll(".portal-section")
       .forEach((section) => {
@@ -110,22 +111,107 @@
     });
   }
 
-  form.addEventListener("submit",async event=>{
-    event.preventDefault();if(loginBusy)return;loginBusy=true;const submit=form.querySelector('button[type="submit"]');submit.disabled=true;message.textContent="Signing in…";
-    try{
+  async function restoreMembership(session, generation) {
+    if (!session?.user) return false;
+    const result = await memberClient.rpc("phase28_member_village");
+    if (generation !== accessGeneration) return false;
+    if (result.error) throw result.error;
+    if (!result.data) {
+      message.textContent = "Village membership is not approved. Contact the Trust administrator.";
+      return false;
+    }
+    memberVillage = result.data;
+    message.textContent = "";
+    showPortal();
+    notices?.start(memberVillage).catch(()=>{});
+    let section = "overview";
+    try { section = sessionStorage.getItem("srmdc-village-section") || section; } catch {}
+    if (!document.getElementById(section)?.classList.contains("portal-section")) section = "overview";
+    openSection(section);
+    if (section === "gallery") window.SRMDCVillageGallery?.refresh();
+    await Promise.all([loadPublicVillageDonations(),loadPublicTempleFund()]);
+    window.refreshTempleHorizontalScroll?.();
+    return true;
+  }
+
+  async function restoreSession() {
+    if (!memberClient || loginBusy) return;
+    loginBusy=true;
+    const generation=++accessGeneration, submit=form.querySelector('button[type="submit"]');
+    submit.disabled=true; message.textContent="Checking village session…";
+    try {
+      const {data,error}=await memberClient.auth.getSession();
+      if (error) throw error;
+      if (!data?.session) { message.textContent=""; return; }
+      await restoreMembership(data.session,generation);
+    } catch {
+      if(generation===accessGeneration) message.textContent="Unable to verify the session. Please retry session check.";
+    } finally { loginBusy=false; submit.disabled=false; }
+  }
+
+  form.addEventListener("submit", async event=>{
+    event.preventDefault(); if(loginBusy)return;
+    loginBusy=true; const generation=++accessGeneration,submit=form.querySelector('button[type="submit"]');
+    submit.disabled=true;message.textContent="Signing in…";
+    try {
       if(!memberClient)throw Error("Login unavailable");
-      const {error}=await memberClient.auth.signInWithPassword({email:email.value.trim(),password:pin.value});pin.value="";
+      const {data,error}=await memberClient.auth.signInWithPassword({email:email.value.trim(),password:pin.value});
+      pin.value="";
       if(error)throw error;
-      const result=await memberClient.rpc("phase28_member_village");if(result.error||!result.data)throw Error("Village membership required");
-      memberVillage=result.data;message.textContent="";showPortal();
-      notices?.start(memberVillage).catch(()=>{});
-      await Promise.all([loadPublicVillageDonations(),loadPublicTempleFund()]);
-      window.refreshTempleHorizontalScroll?.();
-    }catch(e){memberVillage=null;showGate();await memberClient?.auth.signOut({scope:"local"});message.textContent="Sign-in failed or village membership not approved. Contact the Trust administrator.";}
-    finally{loginBusy=false;submit.disabled=false;}
+      await restoreMembership(data.session,generation);
+    } catch {
+      if(generation===accessGeneration && !memberVillage) {
+        showGate();
+        message.textContent="Unable to sign in or verify village membership. Please retry.";
+      }
+    } finally{loginBusy=false;submit.disabled=false;}
   });
-  logout.addEventListener("click",async()=>{memberVillage=null;showGate();try{await memberClient?.auth.signOut({scope:"local"});}finally{location.reload();}});
-  memberClient?.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"&&memberVillage){memberVillage=null;showGate();location.reload();}});
+  const retrySession=document.createElement("button");
+  retrySession.type="button"; retrySession.textContent="Retry session check"; retrySession.className="village-refresh-button";
+  retrySession.onclick=restoreSession; form.after(retrySession);
+  logout.addEventListener("click",async()=>{
+    ++accessGeneration;memberVillage=null;showGate();
+    try{sessionStorage.removeItem("srmdc-village-section");}catch{}
+    try{await memberClient?.auth.signOut({scope:"local"});}finally{location.reload();}
+  });
+  memberClient?.auth.onAuthStateChange(event=>{
+    if(event==="SIGNED_OUT"){
+      ++accessGeneration;
+      message.textContent="Please sign in again.";
+      if(memberVillage){memberVillage=null;showGate();setTimeout(()=>location.reload(),0);}
+    }
+  });
+
+  async function refreshSection(section) {
+    if(!memberVillage) return;
+    const {data,error}=await memberClient.rpc("phase28_member_village");
+    if(error)throw error;
+    if(!memberVillage)return;
+    if(data!==memberVillage){++accessGeneration;memberVillage=null;showGate();location.reload();return;}
+    switch(section){
+      case "overview": await Promise.all([loadPublicVillageDonations(),loadPublicTempleFund()]); break;
+      case "donations": await loadPublicVillageDonations(); break;
+      case "temple": await loadPublicTempleFund(); window.refreshTempleHorizontalScroll?.(); break;
+      case "documents": await loadVillageDocuments(); break;
+      case "gallery": await window.SRMDCVillageGallery?.refresh(); break;
+      case "activities": await notices?.start(memberVillage); break;
+    }
+  }
+  document.querySelectorAll(".portal-section").forEach(section=>{
+    const bar=document.createElement("div");bar.className="srmdc-module-refresh";
+    const button=document.createElement("button");button.type="button";button.className="village-refresh-button";button.textContent="↻ రిఫ్రెష్";
+    const status=document.createElement("span");status.setAttribute("role","status");
+    button.onclick=async()=>{
+      if(button.disabled||!memberVillage)return;
+      button.disabled=true;status.textContent="లోడ్ అవుతోంది…";
+      try{await refreshSection(section.id);status.textContent=section.id==="activities"?"కార్యక్రమాల వివరాలకు డేటా కనెక్షన్ ఇంకా అందుబాటులో లేదు. గ్రామ సమాచారం చూడండి.":"";}
+      catch{status.textContent="రిఫ్రెష్ కాలేదు. మళ్లీ ప్రయత్నించండి.";}
+      finally{button.disabled=false;}
+    };
+    bar.append(button,status);section.prepend(bar);
+  });
+  document.addEventListener("DOMContentLoaded",restoreSession,{once:true});
+
   document
     .querySelectorAll(".nav-link")
     .forEach((button) => {
@@ -431,8 +517,10 @@
   function openVillagePrintReport(
     reportHtml,
     fallbackMessage,
-    reportType
+    reportType,
+    compact = false
   ) {
+    const reportKey = compact ? "srmdc-village-share-report" : VILLAGE_PRINT_REPORT_KEY;
     // SRMDC_MOBILE_BROWSER_PDF_COMPAT
     const mobilePdfRequested =
       window.matchMedia(
@@ -450,7 +538,7 @@
 
     try {
       window.sessionStorage.setItem(
-        VILLAGE_PRINT_REPORT_KEY,
+        reportKey,
         reportHtml
       );
 
@@ -468,7 +556,7 @@
 
     const reportUrl =
       new URL(
-        "./report.html",
+        compact ? "./share-report.html" : "./report.html",
         window.location.href
       );
 
@@ -483,7 +571,7 @@
       "type",
       reportType
     );
-    reportUrl.searchParams.set("v", "20261209-phase25b3a");
+    reportUrl.searchParams.set("v", compact ? "20261222-phase2e-exportfix" : "20261209-phase25b3a");
 
     const reportUrlHref =
       reportUrl.href;
@@ -494,10 +582,9 @@
         "_blank"
       );
 
+    if (compact) window.sessionStorage.removeItem(reportKey);
     if (!reportWindow) {
-      window.sessionStorage.removeItem(
-        VILLAGE_PRINT_REPORT_KEY
-      );
+      window.sessionStorage.removeItem(reportKey);
 
 
       window.alert(fallbackMessage);
@@ -520,12 +607,12 @@
     return reportWindow;
   }
 
-  function printPublicVillageDonations() {
+  function printPublicVillageDonations(compact = false) {
     if(publicNonMonetaryRows===null){alert("Other donations are not loaded. Refresh the village page and try again.");return;}
     const rows =
       publicDonationReportRows();
 
-    if (!rows.length) {
+    if (!rows.length && !publicNonMonetaryRows.length) {
       window.alert(
         "No donation records are available to print."
       );
@@ -1177,7 +1264,8 @@
     openVillagePrintReport(
       reportHtml,
       "Unable to open the print preview.",
-      "donations"
+      "donations",
+      compact === true
     );
   }
     // SRMDC_VILLAGE_MOBILE_USER_FREEZE
@@ -1290,6 +1378,11 @@ function bindPublicDonationReportActions() {
       villagePublicElement(
         "publicDonationPrintButton"
       );
+    const shareButton = villagePublicElement("publicDonationShareButton");
+    if (shareButton && !shareButton.dataset.shareBound) {
+      shareButton.dataset.shareBound = "true";
+      shareButton.addEventListener("click", () => printPublicVillageDonations(true));
+    }
 
     if (
       exportButton &&
@@ -2194,7 +2287,7 @@ function bindPublicDonationReportActions() {
     URL.revokeObjectURL(url);
   }
 
-  function printPublicTempleFund() {
+  function printPublicTempleFund(compact = false) {
     if (!publicTempleFundReportRows.length) {
       window.alert(
         "No Temple Fund records are available to print."
@@ -3171,7 +3264,8 @@ function bindPublicDonationReportActions() {
     openVillagePrintReport(
       reportHtml,
       "Please allow pop-ups to open the Temple Fund report.",
-      "temple-fund"
+      "temple-fund",
+      compact === true
     );
   }
 
@@ -3185,6 +3279,11 @@ function bindPublicDonationReportActions() {
       villagePublicElement(
         "templeFundPrintButton"
       );
+    const shareButton = villagePublicElement("templeFundShareButton");
+    if (shareButton && !shareButton.dataset.shareBound) {
+      shareButton.dataset.shareBound = "true";
+      shareButton.addEventListener("click", () => printPublicTempleFund(true));
+    }
 
     if (
       exportButton &&
