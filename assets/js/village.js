@@ -12,7 +12,73 @@
   function showPortal(){gate.classList.add("hidden");portal.classList.remove("hidden");}
   function showGate(){notices?.stop();portal.classList.add("hidden");gate.classList.remove("hidden");pin.value="";}
   async function memberReport(kind){if(!memberClient||!memberVillage)return {data:null,error:{message:"Village login required"}};return memberClient.rpc("phase28_member_report",{p_kind:kind});}
+  const documentsGrid = document.getElementById("documentsGrid");
+  let documentLoad = 0;
+
+  function documentElement(tag, value) {
+    const element = document.createElement(tag);
+    element.textContent = value;
+    return element;
+  }
+
+  async function loadVillageDocuments() {
+    if (!documentsGrid || !memberVillage) return;
+    const load = ++documentLoad;
+    documentsGrid.replaceChildren(documentElement("p", "పత్రాలు లోడ్ అవుతున్నాయి…"));
+    try {
+      const { data, error } = await memberClient.rpc("village_member_documents");
+      if (load !== documentLoad || !memberVillage) return;
+      if (error) throw error;
+      if (!data.length) {
+        documentsGrid.replaceChildren(documentElement("p", "పంచుకున్న గ్రామ పత్రాలు ఇంకా లేవు."));
+        return;
+      }
+
+      documentsGrid.replaceChildren(...data.map(row => {
+        const card = documentElement("article", "");
+        card.className = "empty-panel";
+        card.append(documentElement("h3", row.title));
+        const details = [row.category, row.document_date?.split("-").reverse().join("/")].filter(Boolean);
+        if (details.length) card.append(documentElement("p", details.join(" · ")));
+        if (row.description) card.append(documentElement("p", row.description));
+        const view = documentElement("button", "పత్రం చూడండి");
+        const status = documentElement("p", "");
+        status.setAttribute("role", "status");
+        view.type = "button";
+        view.onclick = async () => {
+          if (!memberVillage) return;
+          const tab = window.open("about:blank", "_blank");
+          if (!tab) {
+            status.textContent = "పత్రం తెరవడానికి పాప్-అప్‌లను అనుమతించండి.";
+            return;
+          }
+          tab.opener = null;
+          view.disabled = true;
+          status.textContent = "";
+          try {
+            const { data, error } = await memberClient.storage
+              .from("village-records-private").createSignedUrl(row.object_path, 60);
+            if (error || !memberVillage || load !== documentLoad) throw Error();
+            tab.location.replace(data.signedUrl);
+          } catch {
+            tab.close();
+            status.textContent = "పత్రం తెరవలేకపోయాము. మళ్లీ ప్రయత్నించండి.";
+          } finally {
+            view.disabled = false;
+          }
+        };
+        card.append(view, status);
+        return card;
+      }));
+    } catch {
+      if (load === documentLoad && memberVillage) {
+        documentsGrid.replaceChildren(documentElement("p", "పత్రాలు లోడ్ కాలేదు. గ్రామ పత్రాల ట్యాబ్‌ను మళ్లీ తెరవండి."));
+      }
+    }
+  }
+
   function openSection(sectionId) {
+    if (sectionId === "documents") loadVillageDocuments();
     document
       .querySelectorAll(".portal-section")
       .forEach((section) => {
