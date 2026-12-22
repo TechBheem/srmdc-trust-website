@@ -93,7 +93,7 @@
     </style>
     <header>
       <div><h2 id="srmdc-access-title">Users &amp; Roles</h2><p>Trust super administrators only</p></div>
-      <button type="button" class="secondary-button" data-close>Close</button>
+      <div><button type="button" class="secondary-button" data-refresh>↻ Refresh</button> <button type="button" class="secondary-button" data-close>Close</button></div>
     </header>
     <div class="srmdc-access-body">
       <form hidden>
@@ -517,6 +517,17 @@
     try{const {error}=await client().functions.invoke('village-invite',{body:{email:address}});if(error)throw error;email.value='';await load();if(dialog.open)views[1].click();status.textContent='Invitation sent. Activate membership only after email verification.';}catch{status.textContent='Invitation not confirmed. Review invitation history before retrying.';}finally{busy=false;inviteButton.disabled=!village;}
   };
   form.onsubmit=e=>{e.preventDefault();change(email.value.trim(),true);};
+  const refresh=dialog.querySelector('[data-refresh]');
+  refresh.onclick=async()=>{
+    if(busy||bulkBusy||refresh.disabled)return;
+    refresh.disabled=true;
+    try {
+      const selected=dialog.querySelector('[data-view][aria-pressed="true"]');
+      if(selected?.dataset.view==="pending") await loadPending();
+      else await load();
+    }
+    finally { refresh.disabled=false; }
+  };
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{resetBulk();bulkEmails.value='';bulkAction.value='activate';generation++;pendingGeneration++;signupReviewView.value='pending';pending.replaceChildren();pendingStatus.textContent='';village=null;list.replaceChildren();form.reset();search.value='';views[0].click();});
   trigger.addEventListener('click',()=>{if(!dialog.open){dialog.showModal();load();}});

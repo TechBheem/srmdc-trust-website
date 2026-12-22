@@ -142,8 +142,6 @@
   window.srmdcPasswordControls(client, loginForm, document.getElementById("password"), logoutButton);
 
   async function loadAuthorizedDashboard(user) {
-    currentAdminUser = user;
-
     const {
       data: profile,
       error
@@ -157,15 +155,18 @@
       .maybeSingle();
 
     if (error || !profile) {
-      await client.auth.signOut();
-
-      loginMessage.textContent =
-        "This account is not authorized for SRMDC administration.";
-
+      currentAdminUser = null;
+      if (!error && !profile) await client.auth.signOut({scope: "local"});
+      loginMessage.textContent = error
+        ? "Unable to verify administrator access. Please retry the session check."
+        : "This account is not authorized for SRMDC administration.";
       show(loginView);
       return;
     }
 
+    const { data: sessionData } = await client.auth.getSession();
+    if (sessionData?.session?.user?.id !== user.id) { show(loginView); return; }
+    currentAdminUser = user;
     adminIdentity.textContent =
       `${profile.display_name} - ${user.email || ""}`;
 
@@ -803,31 +804,49 @@
     }
   );
 
-  client.auth.onAuthStateChange(
-    async (event, session) => {
-      if (
-        event === "SIGNED_OUT" &&
-        !loginView.classList.contains("hidden")
-      ) {
-        return;
-      }
-
-      if (
-        event === "SIGNED_OUT"
-      ) {
-        show(loginView);
-      }
-
-      if (
-        event === "SIGNED_IN" &&
-        session?.user
-      ) {
-        await loadAuthorizedDashboard(
-          session.user
-        );
-      }
+  client.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT" && currentAdminUser) {
+      currentAdminUser = null;
+      // Clear all private module DOM and in-memory state, including dynamically added views.
+      setTimeout(() => location.reload(), 0);
     }
-  );
+  });
+
+  const retrySession = document.createElement("button");
+  retrySession.type = "button";
+  retrySession.className = "secondary-button";
+  retrySession.textContent = "Retry session check";
+  loginForm.after(retrySession);
+  retrySession.onclick = async () => {
+    retrySession.disabled = true;
+    try { await initialize(); }
+    catch { loginMessage.textContent = "Unable to check session. Please try again."; show(loginView); }
+    finally { retrySession.disabled = false; }
+  };
+
+  function addModuleRefresh(root, action) {
+    if (!root || root.querySelector(":scope > .srmdc-module-refresh")) return;
+    const bar = document.createElement("div");
+    bar.className = "srmdc-module-refresh";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary-button";
+    button.textContent = "↻ Refresh";
+    const status = document.createElement("span");
+    status.setAttribute("role", "status");
+    button.onclick = async () => {
+      if (!currentAdminUser || button.disabled) return;
+      if ([...root.querySelectorAll("form input:not([type=hidden]), form textarea, form select")].some(field => field.getClientRects().length) &&
+          !confirm("Refresh this module? Unsaved changes may be lost.")) return;
+      button.disabled = true;
+      status.textContent = "Refreshing…";
+      try { await action(); status.textContent = ""; }
+      catch { status.textContent = "Refresh failed. Try again."; }
+      finally { button.disabled = false; }
+    };
+    bar.append(button, status);
+    root.prepend(bar);
+  }
 
   // ============================================================
   // SRMDC_PROFILE_LINK_ADMIN_V1
@@ -6468,6 +6487,13 @@
   const srmdcDonorProfiles = (() => {
 
     let donorRows = [];
+    // SRMDC_PHASE2D2_OFFLINE_REGISTER
+    let offlineRegisterRows = [];
+    let offlineRegisterState = "idle";
+    // SRMDC_PHASE2D45_VILLAGE_ONLY_DONORS
+    let villageRegisterPayments = [];
+    let villageRegisterState = "idle";
+    let donorRegisterRequest = 0;
     let donors = [];
     let currentDonor = null;
 
@@ -11126,6 +11152,197 @@ prepareDetails.addEventListener(
     };
 
 
+    // SRMDC_PHASE2D_ACTIVE_DONOR_DISPLAY
+    // Keep the underlying official donor data intact for Tax Reporting.
+    const activeRegisterDonors = () =>
+      donorGroupRows(
+        donorRows.filter(row =>
+          row?.donation_id &&
+          String(row.donation_status || "").trim().toLowerCase() === "active"
+        )
+      );
+
+    // Use the signed-in client: existing offline_receipts RLS enforces village access.
+    // No service key, database mutation, official payment ID or extra village payment rows.
+    const fetchOfflineRegister = async () => {
+      const rows = new Map();
+      let after = null;
+      for (;;) {
+        let query = client.from("offline_receipts")
+          .select("id,village_id,receipt_number,donor_name,mobile_number,pan_number,address,receipt_date,amount,status,fund_type,purpose,payment_mode,reference_number")
+          .eq("status", "issued").order("id", { ascending: true }).limit(500);
+        if (after) query = query.gt("id", after);
+        const { data, error } = await query;
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error("Invalid offline receipt response");
+        if (!data.length) break;
+        for (const row of data) {
+          if (!row.id || row.status !== "issued") continue;
+          rows.set(row.id, row);
+        }
+        const next = data[data.length - 1].id;
+        if (!next || next === after) throw new Error("Offline receipt pagination failed");
+        after = next;
+      }
+      return Array.from(rows.values());
+    };
+
+    const registerKey = value => String(value ?? "").trim().toLowerCase();
+
+    // Conservative review flag, not a claim that two transactions are identical.
+    // A separate receipt remains visible even when excluded from the combined total.
+    const possibleOfficialOverlap = (receipt, officialRows) => {
+      const ref = registerKey(receipt.reference_number);
+      const number = registerKey(receipt.receipt_number);
+      return officialRows.some(row =>
+        row.donation_id && registerKey(row.donation_status) === "active" &&
+        ((ref && ref === registerKey(row.payment_reference)) ||
+         (number && number === registerKey(row.receipt_number)) ||
+         (receipt.receipt_date && receipt.receipt_date === row.donation_date &&
+          (Number(receipt.amount) === Number(row.donation_amount) ||
+           Number(receipt.amount) === Number(row.payment_amount))))
+      );
+    };
+
+    const combinedRegisterDonors = () => {
+      const official = activeRegisterDonors();
+      const offline = offlineRegisterRows.map(receipt => {
+        const amount = Number(receipt.amount);
+        const invalid = !Number.isFinite(amount) || amount <= 0;
+        const overlap = !invalid && possibleOfficialOverlap(receipt, donorRows);
+        const repeat = !invalid && offlineRegisterRows.some(other =>
+          other.id !== receipt.id && other.village_id === receipt.village_id &&
+          ((registerKey(receipt.receipt_number) &&
+            registerKey(receipt.receipt_number) === registerKey(other.receipt_number)) ||
+           (registerKey(receipt.reference_number) &&
+            registerKey(receipt.reference_number) === registerKey(other.reference_number)))
+        );
+        return {
+          // UI-only key; never sent to any official receipt or tax RPC.
+          donor_id: "offline:" + receipt.id,
+          donor_name: receipt.donor_name,
+          mobile: receipt.mobile_number,
+          pan_or_id: receipt.pan_number,
+          address: receipt.address,
+          offlineReceipt: receipt,
+          reviewReason: invalid ? "Invalid amount" :
+            overlap ? "Possible official overlap" :
+            repeat ? "Repeated offline reference" : "",
+          donations: [{
+            donation_amount: invalid ? 0 : amount,
+            receipt_number: receipt.receipt_number
+          }]
+        };
+      });
+      // Village-only payment entries are display-only. Existing matched rows
+      // remain in their official/offline paths, not duplicated here.
+      const village = new Map();
+      for (const p of villageRegisterPayments) {
+        if (p.reconciliation_status !== "village_donation_only" ||
+            !p.id || !p.commitment_id || !p.village_id ||
+            !Number.isFinite(Number(p.amount)) || Number(p.amount) <= 0) continue;
+        const key = "village:" + p.village_id + ":" + p.commitment_id;
+        if (!village.has(key)) village.set(key, {
+          donor_id: key,
+          donor_name: p.donor_name,
+          villageName: p.village_name,
+          villageOnlyPayments: [],
+          donations: [],
+          reviewReason: ""
+        });
+        const row = village.get(key);
+        if (row.villageOnlyPayments.some(item => item.id === p.id)) continue;
+        row.villageOnlyPayments.push(p);
+        row.donations.push({donation_amount:Number(p.amount), receipt_number:null});
+        const officialOverlap = possibleOfficialOverlap({
+          amount:p.amount, receipt_date:p.payment_date, receipt_number:p.receipt_number
+        },donorRows);
+        const offlineOverlap = offlineRegisterRows.some(r =>
+          r.village_id === p.village_id &&
+          ((registerKey(p.receipt_number) && registerKey(p.receipt_number) === registerKey(r.receipt_number)) ||
+           (p.payment_date && p.payment_date === r.receipt_date && Number(p.amount) === Number(r.amount)))
+        );
+        if (officialOverlap || offlineOverlap) row.reviewReason = "Possible unlinked overlap";
+      }
+      return [...official, ...offline, ...village.values()].sort((a, b) =>
+        String(a.donor_name || "").localeCompare(String(b.donor_name || ""))
+      );
+    };
+
+    const registerSummary = rows => {
+      const official = rows.filter(row => !row.offlineReceipt && !row.villageOnlyPayments);
+      const offline = rows.filter(row => row.offlineReceipt && !row.reviewReason);
+      const review = rows.filter(row => row.reviewReason);
+      const officialTotal = official.reduce((sum, row) => sum + totalForDonor(row), 0);
+      const offlineTotal = offline.reduce((sum, row) => sum + totalForDonor(row), 0);
+      const ready = offlineRegisterState === "ready";
+      const villageReady = villageRegisterState === "ready";
+      const villageTotal = villageRegisterPayments.reduce((sum,p) => sum + Number(p.amount || 0),0);
+      const villageOnlyTotal = rows.filter(row => row.villageOnlyPayments && !row.reviewReason)
+        .reduce((sum,row) => sum + totalForDonor(row),0);
+      return `
+        <div class="srmdc-finance-summary" style="margin-bottom:16px;">
+          <div><strong>${escapeHtml(money(officialTotal))}</strong><span>Active official donations</span></div>
+          <div><strong>${ready ? escapeHtml(money(offlineTotal)) : "&mdash;"}</strong><span>Issued offline (eligible)</span></div>
+          <div><strong>${villageReady ? escapeHtml(money(villageTotal)) : "&mdash;"}</strong><span>Village payments recorded</span></div>
+        </div>
+        <p class="muted">Village-only payments in this list: ${villageReady && ready ? escapeHtml(money(villageOnlyTotal)) : "&mdash;"}. Full loaded totals, not search results. Village payments overlap with official and offline receipts; do not add the cards together.</p>
+        ${ready ? "" : '<p class="muted">Offline receipts unavailable until loaded successfully.</p>'}
+        ${villageReady ? "" : '<p class="muted">Village payments unavailable until the authorized reconciliation register loads successfully.</p>'}
+        ${review.length ? `<div class="srmdc-bank-warning">${review.length} entry/entries need overlap review; their source records remain visible.</div>` : ""}
+      `;
+    };
+
+    const renderVillageOnlyProfile = donor => {
+      currentDonor = null;
+      donorList.innerHTML = `
+        <div><button type="button" class="secondary-button" id="donorVillageOnlyBack">Back to Donors</button></div>
+        <article class="srmdc-verification-panel">
+          <h2>${escapeHtml(donorSafe(donor.donor_name))}</h2>
+          <p>${escapeHtml(donorSafe(donor.villageName))} &middot; Village payment record</p>
+          <strong>${escapeHtml(money(totalForDonor(donor)))}</strong>
+          ${donor.reviewReason ? `<div class="srmdc-bank-warning">${escapeHtml(donor.reviewReason)}</div>` : ""}
+          <h3>Recorded payments</h3>
+          ${reconciliationTable(["Date","Amount","Payment mode","Village reference"],
+             donor.villageOnlyPayments.map(p=>[formatDate(p.payment_date),money(p.amount),p.payment_mode,p.receipt_number]))}
+          <p class="muted">Read-only village payments. No official or offline receipt is linked. Manage the original records in Village Management.</p>
+        </article>`;
+      document.getElementById("donorVillageOnlyBack").addEventListener("click",()=>renderDonorList(donorSearch.value));
+    };
+
+    const renderOfflineProfile = donor => {
+      currentDonor = null;
+      const receipt = donor.offlineReceipt;
+      const field = (label, value) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(donorSafe(value))}</strong></div>`;
+      donorList.innerHTML = `
+        <div style="margin-bottom:16px;">
+          <button type="button" class="secondary-button" id="donorOfflineBackList">Back to Donors</button>
+        </div>
+        <article class="srmdc-verification-panel">
+          <span class="srmdc-reference">OFFLINE RECEIPT</span>
+          <h2>${escapeHtml(donorSafe(receipt.donor_name))}</h2>
+          ${donor.reviewReason ? `<div class="srmdc-bank-warning">Review required: ${escapeHtml(donor.reviewReason)}</div>` : ""}
+          <div class="srmdc-detail-grid">
+            ${field("Receipt number", receipt.receipt_number)}
+            ${field("Receipt date", formatDate(receipt.receipt_date))}
+            ${field("Amount", donor.reviewReason === "Invalid amount" ? "Invalid amount" : money(receipt.amount))}
+            ${field("Status", statusLabel(receipt.status))}
+            ${field("Fund", receipt.fund_type)}
+            ${field("Purpose", receipt.purpose)}
+            ${field("Payment mode", receipt.payment_mode)}
+            ${field("Reference", receipt.reference_number)}
+            ${field("Mobile", receipt.mobile_number)}
+            ${field("PAN / ID", receipt.pan_number)}
+            ${field("Address", receipt.address)}
+          </div>
+          <p class="muted">Read-only receipt details. Manage or print the original receipt in Village Management &rarr; Receipt Books.</p>
+        </article>
+      `;
+      document.getElementById("donorOfflineBackList").addEventListener("click", () =>
+        renderDonorList(donorSearch.value)
+      );
+    };
+
     const totalForDonor = donor =>
       donor.donations.reduce(
         (sum, donation) =>
@@ -11165,6 +11382,134 @@ prepareDetails.addEventListener(
       return donors;
     };
 
+
+    // SRMDC_PHASE2D4_ADMIN_RECONCILIATION
+    // This panel only exists inside the authenticated Admin Donors module.
+    const reconciliationStatus = {
+      fully_reconciled: "Fully reconciled",
+      offline_receipt_linked: "Offline receipt linked",
+      village_donation_only: "Village donation only",
+      expense_reconciliation_pending: "Expense reconciliation pending",
+      partial_official_match: "Partial official match",
+      review_required: "Review required"
+    };
+
+    const reconciliationTable = (headings, rows) => `
+      <div style="width:100%;max-width:100%;overflow-x:auto;border:1px solid #e4d5b6;border-radius:10px;background:#fffdf8">
+        <table style="width:100%;border-collapse:collapse;min-width:760px;text-align:left">
+          <thead style="background:#f7efdE"><tr>
+            ${headings.map(heading => `<th style="padding:11px 10px;vertical-align:top">${escapeHtml(heading)}</th>`).join("")}
+          </tr></thead>
+          <tbody>
+            ${rows.length ? rows.map(row => `<tr style="border-top:1px solid #eadfc9">
+                ${row.map(value => `<td style="padding:10px;vertical-align:top;overflow-wrap:anywhere">${escapeHtml(donorSafe(value))}</td>`).join("")}
+              </tr>`).join("") : `<tr><td colspan="${headings.length}" style="padding:14px">No records.</td></tr>`}
+          </tbody>
+        </table>
+      </div>`;
+
+    const reconciliationTotals = payments => ({
+      received: payments.reduce((sum,p) => sum + Number(p.amount || 0),0),
+      allocated: payments.filter(p => p.reconciliation_status !== "review_required")
+        .reduce((sum,p) => sum + Number(p.official_amount || 0),0),
+      offline: payments.filter(p => p.reconciliation_status === "offline_receipt_linked")
+        .reduce((sum,p) => sum + Number(p.offline_amount || 0),0)
+    });
+
+    const renderVillageReconciliation = (panel, data) => {
+      const payments = data.payments;
+      const commitments = data.commitments;
+      const items = data.non_monetary;
+      const villages = new Map();
+      for (const row of [...payments,...commitments,...items]) {
+        if (row.village_id) villages.set(row.village_id,row.village_name);
+      }
+      panel.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center">
+          <h2 style="margin:0;color:#72242b">Village Donation Reconciliation</h2>
+          <button type="button" class="secondary-button" data-action="refresh">Refresh register</button>
+        </div>
+        <p class="muted">Administrator-only. Recorded village payments, official allocations and offline links overlap; do not add these amounts together. They are not a confirmed Trust bank balance.</p>
+        <label for="srmdcReconciliationVillage" style="font-weight:700;display:block;margin-bottom:6px">Village</label>
+        <select id="srmdcReconciliationVillage" style="width:100%;max-width:360px;padding:10px;border:1px solid #d8b66b;border-radius:8px">
+          <option value="">All authorized villages</option>
+          ${Array.from(villages.entries()).map(([id,name]) =>
+            `<option value="${escapeHtml(id)}">${escapeHtml(donorSafe(name))}</option>`).join("")}
+        </select>
+        <div data-register-content style="margin-top:14px"></div>
+      `;
+      const filter = panel.querySelector("#srmdcReconciliationVillage");
+      const content = panel.querySelector("[data-register-content]");
+      const draw = () => {
+        const selected = filter.value;
+        const byVillage = rows => selected ? rows.filter(row => row.village_id === selected) : rows;
+        const pay = byVillage(payments);
+        const pending = byVillage(commitments).filter(row => Number(row.outstanding_amount) > 0);
+        const nonMonetary = byVillage(items);
+        const sums = reconciliationTotals(pay);
+        const reviews = pay.filter(row => row.reconciliation_status === "review_required").length;
+        content.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:12px 0">
+            ${[["Village payments recorded",sums.received],["Official allocations",sums.allocated],["Linked offline receipts",sums.offline]].map(([label,amount]) => `
+              <div style="padding:16px;border:1px solid #d8b66b;border-radius:10px;background:#fff7e4">
+                <strong style="display:block;color:#72242b;font-size:1.35rem">${escapeHtml(money(amount))}</strong>
+                <span>${escapeHtml(label)}</span>
+              </div>`).join("")}
+          </div>
+          ${reviews ? `<p class="srmdc-bank-warning">${reviews} payment(s) need link verification and are excluded from allocated totals.</p>` : ""}
+          <h3>Recorded payments</h3>
+          ${reconciliationTable(
+            ["Donor / village","Date","Village payment","Official part","Offline part","Reconciliation status"],
+            pay.map(p => [
+              [p.donor_name,p.village_name].filter(Boolean).join(" - "),
+              formatDate(p.payment_date),
+              money(p.amount), money(p.official_amount), money(p.offline_amount),
+              (reconciliationStatus[p.reconciliation_status] || "Review required") +
+                (p.reconciliation_status === "expense_reconciliation_pending" ?
+                  " (" + money(Math.max(0,Number(p.amount)-Number(p.official_amount))) + " before expense calculation)" : "")
+            ])
+          )}
+          <h3 style="margin-top:22px">Outstanding village commitments</h3>
+          <p class="muted">These are pledges not yet recorded as received. They are not part of received donation totals.</p>
+          ${reconciliationTable(["Donor / village","Pledged","Received","Outstanding"],
+            pending.map(c => [[c.donor_name,c.village_name].filter(Boolean).join(" - "),
+              money(c.committed_amount),money(c.received_amount),money(c.outstanding_amount)]))}
+          <h3 style="margin-top:22px">Non-monetary contributions</h3>
+          ${reconciliationTable(["Donor / village","Category","Description","Pledged quantity","Received quantity","Received date"],
+            nonMonetary.map(n => [[n.donor_name,n.village_name].filter(Boolean).join(" - "),
+              n.category,n.description,[n.quantity,n.unit].filter(v=>v!==null&&v!==undefined).join(" "),
+              n.received_quantity==null ? "Not recorded" : [n.received_quantity,n.unit].filter(v=>v!==null&&v!==undefined).join(" "),
+              formatDate(n.received_date)]))}
+        `;
+      };
+      filter.addEventListener("change",draw);
+      panel.querySelector('[data-action="refresh"]').addEventListener("click",openVillageReconciliation);
+      draw();
+    };
+
+    const openVillageReconciliation = async () => {
+      donorList.querySelector("#srmdcVillageReconciliationPanel")?.remove();
+      const panel = document.createElement("section");
+      panel.id = "srmdcVillageReconciliationPanel";
+      panel.className = "srmdc-verification-panel";
+      panel.style.cssText = "width:100%;min-width:0;box-sizing:border-box;margin-top:12px;grid-column:1 / -1";
+      panel.innerHTML = '<p class="muted" role="status">Loading authorized village reconciliation...</p>';
+      donorList.appendChild(panel);
+      panel.scrollIntoView({behavior:"smooth",block:"start"});
+      try {
+        const {data,error} = await client.rpc("get_srmdc_village_reconciliation_v1");
+        if (!panel.isConnected) return;
+        if (error) throw error;
+        if (!data || !Array.isArray(data.payments) || !Array.isArray(data.commitments) || !Array.isArray(data.non_monetary)) {
+          throw new Error("Invalid reconciliation response");
+        }
+        renderVillageReconciliation(panel,data);
+      } catch (error) {
+        if (!panel.isConnected) return;
+        console.error("SRMDC reconciliation load failed:",error);
+        panel.innerHTML = '<div class="srmdc-bank-warning">Unable to load authorized reconciliation records. Verify the Phase 2D.4 database migration and admin access, then try again.</div>';
+      }
+    };
 
     const buildUi = () => {
 
@@ -11239,7 +11584,7 @@ prepareDetails.addEventListener(
             <h1>Donors</h1>
 
             <p class="muted">
-              Official donor profiles and donation history
+              Official donations, offline receipts and village-only payments
             </p>
           </div>
 
@@ -11290,6 +11635,9 @@ prepareDetails.addEventListener(
           >
             Tax Reporting
           </button>
+          <button id="donorVillageReconciliationButton" type="button" class="secondary-button">
+            Village Donation Reconciliation
+          </button>
         </div>
 
         <div id="donorMessage"></div>
@@ -11328,6 +11676,8 @@ prepareDetails.addEventListener(
             donorSearch.value
           )
       );
+      document.getElementById("donorVillageReconciliationButton")
+        .addEventListener("click", openVillageReconciliation);
 
       document
         .getElementById(
@@ -11342,7 +11692,13 @@ prepareDetails.addEventListener(
 
     const open = async () => {
 
+      addModuleRefresh(donorView, open);
       show(donorView);
+      const request = ++donorRegisterRequest;
+      offlineRegisterRows = [];
+      offlineRegisterState = "loading";
+      villageRegisterPayments = [];
+      villageRegisterState = "loading";
 
       const message =
         document.getElementById(
@@ -11357,8 +11713,35 @@ prepareDetails.addEventListener(
       try {
 
         await loadDonors();
+        if (request !== donorRegisterRequest) return;
+        try {
+          const rows = await fetchOfflineRegister();
+          if (request !== donorRegisterRequest) return;
+          offlineRegisterRows = rows;
+          offlineRegisterState = "ready";
+          message.innerHTML = "";
+        } catch (offlineError) {
+          if (request !== donorRegisterRequest) return;
+          console.error("SRMDC offline register load failed:", offlineError);
+          offlineRegisterRows = [];
+          offlineRegisterState = "error";
+          message.innerHTML = '<div class="srmdc-bank-warning">Official donations loaded. Offline receipts could not be loaded; combined total is unavailable. Try Refresh.</div>';
+        }
 
-        message.innerHTML = "";
+        try {
+          const {data,error} = await client.rpc("get_srmdc_village_reconciliation_v1");
+          if (request !== donorRegisterRequest) return;
+          if (error) throw error;
+          if (!data || !Array.isArray(data.payments)) throw new Error("Invalid reconciliation response");
+          villageRegisterPayments = data.payments;
+          villageRegisterState = "ready";
+        } catch (villageError) {
+          if (request !== donorRegisterRequest) return;
+          console.error("SRMDC village donor register load failed:",villageError);
+          villageRegisterPayments = [];
+          villageRegisterState = "error";
+          message.innerHTML += '<div class="srmdc-bank-warning">Village donor entries could not be loaded. Try Refresh.</div>';
+        }
 
         renderDonorList(
           donorSearch.value
@@ -11385,8 +11768,9 @@ prepareDetails.addEventListener(
           .trim()
           .toLowerCase();
 
+      const register = combinedRegisterDonors();
       const filtered =
-        donors.filter(donor => {
+        register.filter(donor => {
 
           if (!search) {
             return true;
@@ -11404,6 +11788,10 @@ prepareDetails.addEventListener(
             donor.donor_name,
             donor.mobile,
             donor.pan_or_id,
+            donor.villageOnlyPayments ? "Village Payment" : donor.offlineReceipt ? "Offline Receipt" : "Official",
+            donor.villageName,
+            (donor.villageOnlyPayments || []).map(p => p.receipt_number || "").join(" "),
+            donor.reviewReason,
             receipts
           ]
             .filter(Boolean)
@@ -11416,6 +11804,7 @@ prepareDetails.addEventListener(
       if (!filtered.length) {
 
         donorList.innerHTML = `
+          ${registerSummary(register)}
           <div class="srmdc-verification-panel">
             <p class="muted">
               No donors found.
@@ -11435,6 +11824,7 @@ prepareDetails.addEventListener(
       // ========================================================
 
       donorList.innerHTML = `
+        ${registerSummary(register)}
         <div
           class="srmdc-donor-list-scroll"
           style="
@@ -11462,11 +11852,12 @@ prepareDetails.addEventListener(
               >
                 <th style="padding:13px 14px;">Donor</th>
                 <th style="padding:13px 14px;">Mobile</th>
+                <th style="padding:13px 14px;">Donation Source</th>
                 <th style="padding:13px 14px; text-align:center;">
                   Donations
                 </th>
                 <th style="padding:13px 14px; text-align:right;">
-                  Total Donated
+                  Recorded Amount
                 </th>
                 <th style="padding:13px 14px; text-align:center;">
                   Receipts
@@ -11509,6 +11900,10 @@ prepareDetails.addEventListener(
                     }
                   </td>
 
+                  <td style="padding:12px 14px;">
+                    ${donor.villageOnlyPayments ? "Village Payment" : donor.offlineReceipt ? "Offline Receipt" : "Official"}
+                    ${donor.reviewReason ? `<div class="muted">${escapeHtml(donor.reviewReason)}</div>` : ""}
+                  </td>
                   <td
                     style="
                       padding:12px 14px;
@@ -11564,7 +11959,7 @@ prepareDetails.addEventListener(
                         )
                       }"
                     >
-                      View Profile
+                      ${donor.villageOnlyPayments ? "View Payment" : donor.offlineReceipt ? "View Receipt" : "View Profile"}
                     </button>
                   </td>
                 </tr>
@@ -11595,12 +11990,21 @@ prepareDetails.addEventListener(
     const renderProfile = donorId => {
 
       const donor =
-        donors.find(
+        combinedRegisterDonors().find(
           item =>
             item.donor_id === donorId
         );
 
       if (!donor) {
+        return;
+      }
+
+      if (donor.villageOnlyPayments) {
+        renderVillageOnlyProfile(donor);
+        return;
+      }
+      if (donor.offlineReceipt) {
+        renderOfflineProfile(donor);
         return;
       }
 
@@ -12607,6 +13011,7 @@ prepareDetails.addEventListener(
         return;
       }
 
+      addModuleRefresh(view, loadSettings);
       view.classList.remove(
         "hidden"
       );
@@ -18844,7 +19249,12 @@ const wireFinancialCancellationUi =
   // SRMDC_REPORTS_ANALYTICS_ADMIN_INIT_V1
   srmdcReportsAnalyticsAdmin.init();
 
-  initialize();
+  addModuleRefresh(dashboardView, initialize);
+  addModuleRefresh(trustProfileView, loadTrustProfile);
+  initialize().catch(() => {
+    loginMessage.textContent = "Unable to check session. Please retry.";
+    show(loginView);
+  });
 
 })();
 

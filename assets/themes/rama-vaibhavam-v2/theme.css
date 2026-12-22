@@ -1,0 +1,371 @@
+/* Sri Rama Vaibhavam v2 — appearance only, scoped to the selected theme. */
+[data-srmdc-theme="rama-vaibhavam"] {
+  --rv-maroon: #731c29;
+  --rv-dark: #52111e;
+  --rv-gold: #c79643;
+  --rv-cream: #fff8e7;
+  --rv-line: #d9bb80;
+  --rv-shade: rgba(88, 42, 15, .12);
+}
+[data-srmdc-icon="akhanda-jyoti"] { --rv-icon: url("icons/akhanda-jyoti.png"); }
+[data-srmdc-icon="dharma-kavacham"] { --rv-icon: url("icons/dharma-kavacham.png"); }
+[data-srmdc-icon="golden-scroll"] { --rv-icon: url("icons/golden-scroll.png"); }
+[data-srmdc-icon="hanuman-gada"] { --rv-icon: url("icons/hanuman-gada.png"); }
+[data-srmdc-icon="kalasham"] { --rv-icon: url("icons/kalasham.png"); }
+[data-srmdc-icon="kodandam"] { --rv-icon: url("icons/kodandam.png"); }
+[data-srmdc-icon="padmam"] { --rv-icon: url("icons/padmam.png"); }
+[data-srmdc-icon="pushpaka-vimanam"] { --rv-icon: url("icons/pushpaka-vimanam.png"); }
+[data-srmdc-icon="rama-baanam"] { --rv-icon: url("icons/rama-baanam.png"); }
+[data-srmdc-icon="shankham"] { --rv-icon: url("icons/shankham.png"); }
+[data-srmdc-icon="sudarshana-chakra"] { --rv-icon: url("icons/sudarshana-chakra.png"); }
+[data-srmdc-icon="talapatra-grantham"] { --rv-icon: url("icons/talapatra-grantham.png"); }
+[data-srmdc-icon="temple-bell"] { --rv-icon: url("icons/temple-bell.png"); }
+[data-srmdc-theme="rama-vaibhavam"] .village-admin-header,
+[data-srmdc-theme="rama-vaibhavam"] .dashboard-header,
+[data-srmdc-theme="rama-vaibhavam"] .village-nav,
+[data-srmdc-theme="rama-vaibhavam"] .village-admin-tabs {
+  background: linear-gradient(145deg, #fffdf5, #f8e9cc);
+  border: 1px solid var(--rv-line);
+  box-shadow: 0 4px 14px var(--rv-shade);
+}
+[data-srmdc-theme="rama-vaibhavam"] .village-admin-header,
+[data-srmdc-theme="rama-vaibhavam"] .dashboard-header { border-top: 3px solid var(--rv-gold); }
+[data-srmdc-theme="rama-vaibhavam"] .village-admin-tabs,
+[data-srmdc-theme="rama-vaibhavam"] .village-nav {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding:8px;
+}
+[data-srmdc-theme="rama-vaibhavam"] .village-admin-tab,
+[data-srmdc-theme="rama-vaibhavam"] .village-nav .nav-link {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:44px; padding:8px 12px; border:1px solid transparent;
+  color:var(--rv-dark); background:transparent; border-radius:9px;
+  line-height:1.35; white-space:normal;
+}
+[data-srmdc-theme="rama-vaibhavam"] .village-admin-tab:hover,
+[data-srmdc-theme="rama-vaibhavam"] .village-nav .nav-link:hover {
+  background:#f7e4b9; color:var(--rv-dark); transform:none;
+}
+[data-srmdc-theme="rama-vaibhavam"] .village-admin-tab.active,
+[data-srmdc-theme="rama-vaibhavam"] .village-nav .nav-link.active {
+  background:linear-gradient(145deg,#8c2433,var(--rv-dark));
+  color:#fff7de; border-color:var(--rv-gold); box-shadow:0 2px 6px var(--rv-shade);
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="nav"]::before,
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="refresh"]::before,
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="notice"]::before,
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="account"]::before,
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="direction"]::before {
+  content:""; display:inline-block; flex:0 0 auto; width:28px;height:28px;
+  background:var(--rv-icon) center / contain no-repeat; vertical-align:middle;
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="direction"]::before { width:32px;height:14px; margin-inline-end:6px; }
+[data-srmdc-theme="rama-vaibhavam"] #villageAdminBack::before { transform:scaleX(-1); }
+[data-srmdc-theme="rama-vaibhavam"] .module-card[data-srmdc-control="card"] {
+  background:linear-gradient(155deg,#fffef8,#fff2d5);
+  border:1px solid var(--rv-line); border-top:3px solid var(--rv-gold);
+  box-shadow:0 3px 10px var(--rv-shade); border-radius:14px;
+}
+[data-srmdc-theme="rama-vaibhavam"] .module-card[data-srmdc-control="card"]:hover {
+  border-color:var(--rv-maroon); background:#fff4d9;
+}
+[data-srmdc-theme="rama-vaibhavam"] .module-card[data-srmdc-control="card"] .module-icon {
+  display:block;width:54px;height:54px;font-size:0;
+  background:var(--rv-icon) center / contain no-repeat;
+}
+[data-srmdc-theme="rama-vaibhavam"] .module-card[data-srmdc-control="card"] strong { color:var(--rv-dark); }
+/* Reserve the right column for the button even when a status message appears. */
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh {
+  display:grid; grid-template-columns:minmax(0,1fr) auto;
+  align-items:start; gap:8px; margin-bottom:14px;
+}
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh > button {
+  grid-column:2; grid-row:1; justify-self:end; align-self:start;
+  margin:0; transform:none;
+}
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh > [role="status"] {
+  grid-column:1; grid-row:1; min-width:0; align-self:center;
+  text-align:end; overflow-wrap:anywhere;
+}
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh > button:disabled {
+  opacity:1; transform:none;
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="refresh"] {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:8px 14px;border:1px solid var(--rv-gold);border-radius:11px;
+  background:linear-gradient(145deg,#fff9e7,#f7e1ad);color:var(--rv-dark);
+  font-weight:700;box-shadow:0 3px 8px var(--rv-shade);
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="refresh"]:not(:disabled):hover {
+  background:linear-gradient(145deg,#ffedbd,#efd095);border-color:var(--rv-maroon);
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="refresh"]:disabled { opacity:.75;cursor:wait; }
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="refresh"]:disabled::before { animation:rv-chakra-spin 1.2s linear infinite; }
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="refresh"] .srmdc-legacy-glyph,
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="notice"] .srmdc-legacy-glyph { display:none; }
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="notice"] {
+  display:inline-flex;align-items:center;gap:7px;background:var(--rv-maroon);color:#fff7de;
+  border:1px solid var(--rv-gold);border-radius:10px;min-height:44px;
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="account"]::before { margin-inline-end:6px; }
+[data-srmdc-theme="rama-vaibhavam"] .summary-card,
+[data-srmdc-theme="rama-vaibhavam"] .info-card { border-color:var(--rv-line); }
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control]:focus-visible { outline:3px solid #a66b15;outline-offset:3px; }
+@keyframes rv-chakra-spin { to { transform:rotate(360deg); } }
+@media(max-width:600px) {
+  [data-srmdc-theme="rama-vaibhavam"] .village-nav,
+  [data-srmdc-theme="rama-vaibhavam"] .village-admin-tabs { justify-content:flex-start; }
+  [data-srmdc-theme="rama-vaibhavam"] .village-nav .nav-link,
+  [data-srmdc-theme="rama-vaibhavam"] .village-admin-tab { flex:1 1 125px; padding:7px; }
+  [data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="nav"]::before { width:24px;height:24px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  [data-srmdc-theme="rama-vaibhavam"] [data-srmdc-control="refresh"]:disabled::before { animation:none; }
+}
+@media print {
+  [data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh { display:none; }
+}
+[data-srmdc-theme="rama-vaibhavam"] .welcome-card {
+  background:linear-gradient(110deg,rgba(82,17,30,.97),rgba(115,28,41,.94) 50%,rgba(118,48,29,.87));
+  border-color:var(--rv-gold);
+}
+[data-srmdc-theme="rama-vaibhavam"] .welcome-card h2,
+[data-srmdc-theme="rama-vaibhavam"] .welcome-card p { color:#fff8e7; }
+
+
+/* SRMDC_REFRESH_ANCHOR_V1 */
+
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+}
+
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh > button {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    margin: 0;
+    transform: none;
+}
+
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh > [role="status"] {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    align-self: center;
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+
+[data-srmdc-theme="rama-vaibhavam"] .srmdc-module-refresh > button:disabled {
+    opacity: 1;
+    transform: none;
+}
+
+
+
+/* SRMDC_CHAKRA_LOADING_V1 */
+
+@media (prefers-reduced-motion: no-preference) {
+
+    [data-srmdc-theme="rama-vaibhavam"]
+    .srmdc-module-refresh > button:disabled ~ [role="status"] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    [data-srmdc-theme="rama-vaibhavam"]
+    .srmdc-module-refresh > button.srmdc-chakra-spinning::before {
+        animation: rv-chakra-spin 1s linear infinite;
+    }
+}
+
+
+
+/* SRMDC_DEVOTIONAL_ACTIONS_V1 */
+[data-srmdc-action-icon="security"] { --rv-action-art: url("icons/dharma-kavacham.png"); }
+[data-srmdc-action-icon="save"] { --rv-action-art: url("icons/rama-baanam.png"); }
+[data-srmdc-action-icon="document"] { --rv-action-art: url("icons/talapatra-grantham.png"); }
+[data-srmdc-action-icon="share"] { --rv-action-art: url("icons/shankham.png"); }
+[data-srmdc-action-icon="approve"] { --rv-action-art: url("icons/padmam.png"); }
+[data-srmdc-action-icon="donation"] { --rv-action-art: url("icons/kalasham.png"); }
+[data-srmdc-action-icon="receipt"] { --rv-action-art: url("icons/golden-scroll.png"); }
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-action-icon]:not([data-srmdc-icon])::before {
+  content: ""; display:inline-block; width:22px; height:22px;
+  margin-inline-end:6px; vertical-align:middle;
+  background:var(--rv-action-art) center / contain no-repeat;
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-action-icon="save"]:not([data-srmdc-icon])::before {
+  width:28px; height:15px;
+}
+[data-srmdc-theme="rama-vaibhavam"] [data-srmdc-action-icon]:focus-visible {
+  outline:3px solid #a66b15; outline-offset:2px;
+}
+/* Readable module title on the existing devotional background. */
+#villagePortal[data-srmdc-theme="rama-vaibhavam"] .portal-section > .section-heading {
+  box-sizing:border-box; padding:14px 18px;
+  background:rgba(255,249,233,.96); border:1px solid #d9bb80;
+  border-inline-start:4px solid #b88b3d; border-radius:12px;
+  box-shadow:0 3px 10px rgba(88,42,15,.10);
+  overflow-wrap:anywhere;
+}
+#villagePortal[data-srmdc-theme="rama-vaibhavam"] .portal-section > .section-heading h2 { color:#52111e; }
+#villagePortal[data-srmdc-theme="rama-vaibhavam"] .portal-section > .section-heading .section-label { color:#731c29; }
+@media(max-width:600px) {
+  #villagePortal[data-srmdc-theme="rama-vaibhavam"] .portal-section > .section-heading { padding:10px 12px; }
+  [data-srmdc-theme="rama-vaibhavam"] [data-srmdc-action-icon]:not([data-srmdc-icon])::before { width:18px;height:18px;margin-inline-end:4px; }
+  [data-srmdc-theme="rama-vaibhavam"] [data-srmdc-action-icon="save"]:not([data-srmdc-icon])::before { width:24px;height:13px; }
+}
+@media print {
+  [data-srmdc-theme="rama-vaibhavam"] [data-srmdc-action-icon]:not([data-srmdc-icon])::before { display:none; }
+  #villagePortal[data-srmdc-theme="rama-vaibhavam"] .portal-section > .section-heading { background:none;box-shadow:none;border:0; }
+}
+
+
+/* SRMDC_OVERVIEW_ARTWORK_V1 */
+
+/* Financial summary symbols */
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .summary-card[data-open="donations"]:nth-child(1) {
+    --rv-overview-art: url("icons/kodandam.png");
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .summary-card[data-open="donations"]:nth-child(2) {
+    --rv-overview-art: url("icons/kalasham.png");
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .summary-card[data-open="activities"] {
+    --rv-overview-art: url("icons/golden-scroll.png");
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .summary-card[data-open="temple"] {
+    --rv-overview-art: url("icons/akhanda-jyoti.png");
+}
+
+/* Restore the original ornamental side border */
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .summary-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    height: auto;
+    background: linear-gradient(180deg, #731c29, #d59b2f);
+    margin: 0;
+    pointer-events: none;
+}
+
+/* Summary card heading and artwork */
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .summary-card > span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #731c29;
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .summary-card > span::before {
+    content: "";
+    display: inline-block;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    background: var(--rv-overview-art) center / contain no-repeat;
+}
+
+/* Information card symbols */
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .info-card:nth-child(1) {
+    --rv-overview-art: url("icons/hanuman-gada.png");
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .info-card:nth-child(2) {
+    --rv-overview-art: url("icons/akhanda-jyoti.png");
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .info-card:nth-child(3) {
+    --rv-overview-art: url("icons/talapatra-grantham.png");
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .info-card:nth-child(4) {
+    --rv-overview-art: url("icons/pushpaka-vimanam.png");
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .info-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+#overview .info-card h3::before {
+    content: "";
+    display: inline-block;
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    background: var(--rv-overview-art) center / contain no-repeat;
+}
+
+/* Additional missing action symbols */
+
+#villagePortal[data-srmdc-theme="rama-vaibhavam"]
+.village-document-list > li > button::before,
+[data-srmdc-theme="rama-vaibhavam"]
+.donor-open-profile::before,
+[data-srmdc-theme="rama-vaibhavam"]
+#donorTaxReportingButton::before {
+    content: "";
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    vertical-align: middle;
+    margin-inline-end: 6px;
+    background: url("icons/talapatra-grantham.png") center / contain no-repeat;
+}
+
+[data-srmdc-theme="rama-vaibhavam"]
+.donor-open-profile::before {
+    background-image: url("icons/padmam.png");
+}
+
+[data-srmdc-theme="rama-vaibhavam"]
+#donorTaxReportingButton::before {
+    background-image: url("icons/golden-scroll.png");
+}
+
+/* Mobile sizing */
+
+@media (max-width: 600px) {
+    #villagePortal[data-srmdc-theme="rama-vaibhavam"]
+    #overview .summary-card > span::before {
+        flex-basis: 28px;
+        width: 28px;
+        height: 28px;
+    }
+
+    #villagePortal[data-srmdc-theme="rama-vaibhavam"]
+    #overview .info-card h3::before {
+        flex-basis: 34px;
+        width: 34px;
+        height: 34px;
+    }
+}

@@ -69,6 +69,40 @@
     });
   }
 
+  async function refreshVillagePanel(name) {
+    const id=state.currentVillage?.id;
+    if(!id){await loadVillages();return;}
+    switch(name){
+      case "overview": await Promise.all([loadOverview(),window.SRMDCOverviewAdmin?.load()]); break;
+      case "activities": await window.SRMDCActivitiesAdmin?.load(id); break;
+      case "donations": await Promise.all([loadDonors(),window.SRMDCNonMonetary?.load(id)]); break;
+      case "expenses": await window.SRMDCExpensesAdmin?.load(id); break;
+      case "temple": await loadTempleFund(); break;
+      case "documents": case "gallery": await window.SRMDCMediaAdmin?.load(id); break;
+      case "receipts": await window.SRMDCOfflineReceipts?.refresh(); break;
+      case "settings": await Promise.all([loadSettings(),window.SRMDCOverviewAdmin?.load()]); break;
+    }
+  }
+
+  function installPanelRefresh(){
+    document.querySelectorAll("[data-village-panel]").forEach(panel=>{
+      const bar=document.createElement("div");bar.className="srmdc-module-refresh";
+      const button=document.createElement("button");button.type="button";button.className="secondary-button";button.textContent="↻ Refresh";
+      const status=document.createElement("span");status.setAttribute("role","status");
+      button.onclick=async()=>{
+        if(button.disabled)return;
+        if([...panel.querySelectorAll("form input:not([type=hidden]), form textarea, form select")].some(field=>field.getClientRects().length) &&
+           !confirm("Refresh this module? Unsaved changes may be lost."))return;
+        button.disabled=true;status.textContent="Refreshing…";
+        try{await refreshVillagePanel(panel.dataset.villagePanel);status.textContent="";}
+        catch{status.textContent="Refresh failed. Try again.";}
+        finally{button.disabled=false;}
+      };
+      bar.append(button,status);panel.prepend(bar);
+    });
+  }
+  document.addEventListener("DOMContentLoaded",installPanelRefresh,{once:true});
+
   function showDashboard() {
     const villageView = el("villageAdminView");
     const dashboard = el("dashboardView");
@@ -186,6 +220,7 @@
     }
 
     state.currentVillage = village;
+    window.SRMDCThemeV2?.setVillage(village.slug);
     if(document.querySelector('[data-village-panel="documents"].active,[data-village-panel="gallery"].active'))window.SRMDCMediaAdmin?.load(village.id);
     window.SRMDCNonMonetary?.load(village.id);
     window.SRMDCActivitiesAdmin?.load(village.id);
