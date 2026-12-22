@@ -2,6 +2,7 @@
   "use strict";
   window.SRMDCMemberNotices = (client, openSection) => {
     if (!client) return null;
+    const daily=window.SRMDCDailyRamayana?.build();
     const audio = new Audio("../assets/audio/jai-sri-ram-alert.mp3");
     const bar = document.createElement("section");
     bar.className = "village-member-notices";
@@ -18,23 +19,26 @@
     sound.onchange=()=>{if(key)save(key+":sound",sound.checked);if(sound.checked)play();else audio.pause();};
     volume.oninput=()=>{audio.volume=Number(volume.value)/100;if(key)save(key+":volume",Number(volume.value));};
     test.onclick=()=>{sound.checked=true;sound.onchange();};
-    function stop(){generation++;clearInterval(timer);timer=null;busy=false;audio.pause();bar.hidden=true;panel.hidden=true;toggle.setAttribute("aria-expanded","false");list.replaceChildren();count.textContent="0";key="";baseline=null;seen.clear();}
+    function stop(){daily?.stop();generation++;clearInterval(timer);timer=null;busy=false;audio.pause();bar.hidden=true;panel.hidden=true;toggle.setAttribute("aria-expanded","false");list.replaceChildren();count.textContent="0";key="";baseline=null;seen.clear();}
     async function start(village){
       stop();const token=generation;bar.hidden=false;
       const {data}=await client.auth.getSession();if(token!==generation||!data?.session?.user)return;
+      daily?.render();
       key="srmdc-member-notices:"+data.session.user.id+":"+village;
       sound.checked=read(key+":sound",false);volume.value=read(key+":volume",60);seen=new Set(read(key+":seen",[]));if(sound.checked)play();
       async function poll(){
         if(document.hidden||busy||token!==generation)return;busy=true;
         try{
+          const dailyRow=daily?.render();
           const {data,error}=await client.rpc("phase28_member_notices");
           if(token!==generation)return;if(error)throw error;
-          const rows=Array.isArray(data)?data:[];
+          const rows=Array.isArray(data)?[...data]:[];
+          if(dailyRow)rows.unshift(dailyRow);
           const ids=new Set(rows.map(r=>String(r.id)));
           if(baseline&&rows.some(r=>!baseline.has(String(r.id))))play();
           baseline=ids;list.replaceChildren();
           const update=()=>{count.textContent=String(rows.filter(r=>!seen.has(String(r.id))).length);};
-          for(const row of rows){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=row.title; b.onclick=()=>{seen.add(String(row.id));save(key+":seen",[...seen].slice(-500));update();panel.hidden=true;toggle.setAttribute("aria-expanded","false");openSection(row.section);};li.append(b);list.append(li);}
+          for(const row of rows){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=row.title; b.onclick=()=>{seen.add(String(row.id));save(key+":seen",[...seen].slice(-500));update();panel.hidden=true;toggle.setAttribute("aria-expanded","false");openSection(row.section);if(dailyRow&&row.id===dailyRow.id)requestAnimationFrame(()=>daily?.open());};li.append(b);list.append(li);}
           update();status.textContent=rows.length?"Published village updates":"No new village updates";
         }catch{if(token===generation)status.textContent="Village alerts unavailable. Other portal features remain active.";}
         finally{if(token===generation)busy=false;}

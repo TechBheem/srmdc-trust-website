@@ -1,0 +1,53 @@
+name: Daily Shlokas Gallery
+on:
+  schedule:
+    - cron: '30 0 * * *' # 06:00 IST
+    - cron: '15 1 * * *' # 06:45 IST retry (no render if already posted)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: srmdc-daily-shlokas
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check today’s album entry
+        id: plan
+        env:
+          SRMDC_SUPABASE_URL: ${{ secrets.SRMDC_SUPABASE_URL }}
+          SRMDC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SRMDC_SUPABASE_PUBLISHABLE_KEY }}
+          SRMDC_DAILY_PUBLISHER_EMAIL: ${{ secrets.SRMDC_DAILY_PUBLISHER_EMAIL }}
+          SRMDC_DAILY_PUBLISHER_PASSWORD: ${{ secrets.SRMDC_DAILY_PUBLISHER_PASSWORD }}
+        run: node scripts/daily-shlokas/publish.mjs plan
+      - name: Install poster rendering dependencies
+        if: steps.plan.outputs.needed == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-core
+          fc-match 'Noto Sans Telugu'
+          npm install --prefix "$RUNNER_TEMP/srmdc-render" --no-save playwright@1.62.1
+          "$RUNNER_TEMP/srmdc-render/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Render original branded PNG
+        if: steps.plan.outputs.needed == 'true'
+        env:
+          PLAYWRIGHT_ROOT: ${{ runner.temp }}/srmdc-render
+          POST_DATE: ${{ steps.plan.outputs.date }}
+        run: node scripts/daily-shlokas/render.mjs "$POST_DATE" "$RUNNER_TEMP/daily-shloka.png"
+      - name: Upload and publish approved Gallery media
+        if: steps.plan.outputs.needed == 'true'
+        env:
+          POST_DATE: ${{ steps.plan.outputs.date }}
+          SRMDC_SUPABASE_URL: ${{ secrets.SRMDC_SUPABASE_URL }}
+          SRMDC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SRMDC_SUPABASE_PUBLISHABLE_KEY }}
+          SRMDC_DAILY_PUBLISHER_EMAIL: ${{ secrets.SRMDC_DAILY_PUBLISHER_EMAIL }}
+          SRMDC_DAILY_PUBLISHER_PASSWORD: ${{ secrets.SRMDC_DAILY_PUBLISHER_PASSWORD }}
+        run: node scripts/daily-shlokas/publish.mjs publish "$RUNNER_TEMP/daily-shloka.png" "$POST_DATE"
