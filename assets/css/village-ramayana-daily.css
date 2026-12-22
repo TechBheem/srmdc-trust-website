@@ -1,0 +1,41 @@
+.srmdc-daily-ramayana[hidden]{display:none!important}
+.srmdc-daily-ramayana{margin:18px 0 22px;border:1px solid #bf924b;border-radius:18px;background:#fffdf4;color:#3f251b;box-shadow:0 6px 20px #6b35151a;overflow:hidden;scroll-margin-top:24px;font-family:"Nirmala UI","Noto Sans Telugu",sans-serif}
+.srmdc-daily-header{display:grid;grid-template-columns:58px minmax(0,1fr) 88px;gap:12px;align-items:center;padding:14px 20px;background:linear-gradient(120deg,#fff0c4,#fff9e9 55%,#f4d99a);border-bottom:2px solid #c19750}
+.srmdc-daily-header img{width:100%;height:74px;object-fit:contain}
+.srmdc-daily-header .srmdc-daily-art{height:54px}
+.srmdc-daily-heading{text-align:center}
+.srmdc-daily-heading h2{color:#7c2423;font-size:clamp(19px,3vw,28px);margin:0;line-height:1.4}
+.srmdc-daily-heading p{color:#725228;font-size:13px;margin:3px 0 0}
+.srmdc-daily-content{padding:18px 22px 20px}
+.srmdc-daily-content h3{margin:0 0 10px;text-align:center;color:#782527;font-size:21px}
+.srmdc-daily-verse{margin:0 0 16px!important;padding:13px 8px;border-top:1px solid #d9b774;border-bottom:1px solid #d9b774;background:#fbf0d5;color:#6b2027;font-size:clamp(17px,2.7vw,24px);line-height:1.75;text-align:center;font-weight:650}
+.srmdc-daily-verse span{display:block;overflow-wrap:anywhere}
+.srmdc-daily-meaning h4,.srmdc-daily-practice h4{font-size:15px;color:#745029;margin:0 0 4px}
+.srmdc-daily-meaning p,.srmdc-daily-practice p{margin:0;line-height:1.7;font-size:15px}
+.srmdc-daily-practice{background:#f3f5df;border-left:3px solid #6b8650;padding:10px 12px;margin-top:12px;border-radius:5px;color:#25472b}
+.srmdc-daily-practice h4{color:#285437}
+.srmdc-daily-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:14px}
+.srmdc-daily-actions a{display:inline-block;padding:9px 13px;border-radius:7px;border:1px solid #b58945;color:#7b2528;background:#fffdf5;text-decoration:none;font-size:14px;font-weight:650}
+.srmdc-daily-actions a.srmdc-daily-share{background:#245a40;color:white;border-color:#245a40}
+.srmdc-daily-actions a:focus-visible,.srmdc-daily-ramayana:focus-visible{outline:3px solid #ad7e30;outline-offset:3px}
+@media(max-width:540px){.srmdc-daily-header{grid-template-columns:40px minmax(0,1fr) 48px;padding:10px;gap:5px}.srmdc-daily-header img{height:50px}.srmdc-daily-content{padding:12px}.srmdc-daily-actions{justify-content:center}.srmdc-daily-verse{font-size:17px;line-height:1.8}}
+@media print{.srmdc-daily-actions{display:none}}
+
+/* Unmodified original SRMDC circular emblem, centered above the story. */
+.srmdc-daily-header{grid-template-columns:50px minmax(0,1fr) 132px;padding:16px 22px;gap:16px}
+.srmdc-daily-header img.srmdc-daily-family{width:132px;height:132px;border-radius:50%;padding:0;object-fit:contain;box-shadow:0 3px 14px #9d6c2e30}
+.srmdc-daily-story{margin:16px 0 14px;padding:15px 17px 12px;border:1px solid #ddbe83;border-radius:12px;background:linear-gradient(150deg,#fff8e8,#fffdf5);box-shadow:inset 3px 0 #b88b39}
+.srmdc-daily-story h4{margin:0 0 5px;color:#93672a;font-size:13px;font-weight:700}
+.srmdc-daily-story h5{margin:0 0 8px;color:#7b2829;font-size:19px;line-height:1.5}
+.srmdc-daily-story p{margin:0;line-height:1.85;font-size:15px;color:#422e22}
+.srmdc-daily-story p.srmdc-daily-lesson{margin:10px 0 4px;color:#29583e;font-weight:700}
+.srmdc-daily-disclaimer{color:#796848;font-size:11px;display:block}
+@media(max-width:540px){.srmdc-daily-header{grid-template-columns:minmax(0,1fr) 86px;gap:8px;padding:12px}.srmdc-daily-header img.srmdc-daily-art{display:none}.srmdc-daily-header img.srmdc-daily-family{width:86px;height:86px}.srmdc-daily-story{padding:12px}.srmdc-daily-story h5{font-size:17px}}
+
+/* Daily devotional image actions */
+.srmdc-daily-actions button{font:inherit;font-size:14px;font-weight:650;border:1px solid #b58945;border-radius:7px;padding:9px 13px;background:#fffdf5;color:#7b2528;cursor:pointer}
+.srmdc-daily-actions button.srmdc-daily-image-share{background:#245a40;color:#fff;border-color:#245a40}
+.srmdc-daily-actions button:disabled{opacity:.55;cursor:wait}
+.srmdc-daily-actions button:focus-visible{outline:3px solid #ad7e30;outline-offset:3px}
+.srmdc-daily-image-status{width:100%;text-align:right;color:#725228;font-size:13px}
+.srmdc-daily-image-status:empty{display:none}
