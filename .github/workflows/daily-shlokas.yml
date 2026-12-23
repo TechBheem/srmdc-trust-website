@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '30 0 * * *' # 06:00 IST
     - cron: '15 1 * * *' # 06:45 IST retry (no render if already posted)
+    - cron: '47 1 * * *' # 07:17 IST recovery
+    - cron: '53 3 * * *' # 09:23 IST recovery
+    - cron: '43 6 * * *' # 12:13 IST recovery
+    - cron: '7 13 * * *' # 18:37 IST final recovery
   workflow_dispatch:
 permissions:
   contents: read
