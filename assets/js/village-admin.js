@@ -1478,6 +1478,61 @@
     }
   }
 
+  function receiptVerificationUrl(receipt) {
+    const query = new URLSearchParams({
+      receipt: receipt.receipt_number,
+      id: receipt.verification_token
+    });
+    return "/?" + query.toString() + "#verify";
+  }
+
+  function renderPaymentReceipt(payment, commitment, register, receipts) {
+    const entry = register?.payments?.[payment.id];
+    if (!entry) return "";
+    for (const receipt of entry.official) receipts.set(receipt.receipt_number, receipt);
+    const links = [
+      ...entry.official.map(receipt => `
+        <button type="button" class="secondary-button"
+          data-view-official-receipt="${escapeVillageHtml(receipt.receipt_number)}">
+          View Receipt · ${escapeVillageHtml(receipt.receipt_number)}
+        </button>`),
+      ...entry.paper.map(receipt => `
+        <button type="button" class="secondary-button"
+          data-view-paper-receipt="${escapeVillageHtml(receipt.receipt_number)}">
+          View Receipt · ${escapeVillageHtml(receipt.receipt_number)}
+        </button>`)
+    ];
+    if (links.length) return links.join("");
+    if (entry.linked || payment.receipt_number?.startsWith("SRMDC-OR-")) return "Review receipt link";
+    const cashReference = payment.payment_mode?.trim().toLowerCase() === "cash"
+      && !payment.reference_number?.trim()
+      && /^MB-VD-[0-9]{4}-[0-9]{4,}$/.test(payment.receipt_number)
+        ? payment.receipt_number : "";
+    if (commitment.is_cancelled || Number(commitment.pending) !== 0 ||
+        !(cashReference || payment.reference_number?.trim()) || !register.funds.length) return "";
+
+    return `
+      <details>
+        <summary>Verify &amp; Issue Receipt</summary>
+        <form data-issue-village-receipt="${escapeVillageHtml(payment.id)}"
+          data-amount="${Number(payment.amount)}" data-date="${escapeVillageHtml(payment.payment_date)}">
+          <label>Trust fund
+            <select name="fund" required>
+              <option value="">Select fund</option>
+              ${register.funds.map(fund => `<option>${escapeVillageHtml(fund)}</option>`).join("")}
+            </select>
+          </label>
+          <label>${cashReference ? "Village cash payment reference" : "Verified payment reference"}
+            <input name="reference" required autocomplete="off"${cashReference
+              ? ` value="${escapeVillageHtml(cashReference)}" readonly` : ""}>
+          </label>
+          <label><input type="checkbox" required> I verified the amount, date and reference against the Trust's payment record.</label>
+          <button type="submit" class="secondary-button">Issue Official Receipt</button>
+          <p role="status"></p>
+        </form>
+      </details>`;
+  }
+
   async function openDonorHistory(commitmentId) {
     const row =
       getDonorRowById(commitmentId);
@@ -1578,6 +1633,26 @@
     const payments =
       data || [];
 
+    const { data: receiptRegister } = await client.rpc("village_payment_receipts", {
+      p_commitment: commitmentId
+    });
+    if (state.currentVillage?.id !== row.village_id && row.village_id) return;
+    const officialReceipts = new Map();
+    const village = state.currentVillage;
+    const paperIds = [...new Set(Object.values(receiptRegister?.payments || {})
+      .flatMap(entry => entry.paper.map(receipt => receipt.verification_token)))];
+    const paperReceipts = new Map();
+    if (paperIds.length) {
+      const { data: paperRows } = await client.from("offline_receipts")
+        .select("receipt_number,verification_id,receipt_date,amount,honorific,donor_name,fund_type,purpose,payment_mode,amount_in_words,reference_number,remarks,received_by_name,authorized_signatory_name,serial_number")
+        .eq("village_id", village.id)
+        .eq("status", "issued")
+        .in("verification_id", paperIds);
+      if (state.currentVillage?.id !== village.id) return;
+      for (const receipt of paperRows || []) paperReceipts.set(receipt.receipt_number, receipt);
+    }
+
+
     if (!payments.length) {
       if (body) {
         body.innerHTML = `
@@ -1623,6 +1698,7 @@
                   ${escapeVillageHtml(
                     payment.receipt_number || "-"
                   )}
+                  ${renderPaymentReceipt(payment, row, receiptRegister, officialReceipts)}
                 </td>
                 <td>
                   <div class="village-tax-history-action">
@@ -1648,6 +1724,81 @@
             `
           )
           .join("");
+
+      body.querySelectorAll("[data-view-official-receipt]").forEach(button => {
+        button.onclick = () => {
+          const receipt = officialReceipts.get(button.dataset.viewOfficialReceipt);
+          if (!receipt || !window.SRMDC_RECEIPTS) return;
+          window.SRMDC_RECEIPTS.openExisting(
+            receipt, new URL(receiptVerificationUrl(receipt), location.origin).href, receipt
+          );
+        };
+      });
+      body.querySelectorAll("[data-view-paper-receipt]").forEach(button => {
+        button.onclick = () => {
+          const receipt = paperReceipts.get(button.dataset.viewPaperReceipt);
+          if (!receipt || !window.SRMDC_RECEIPTS) {
+            window.alert("Unable to load this issued paper receipt. Reopen Donor History and try again.");
+            return;
+          }
+          const result = {
+            receipt_number: receipt.receipt_number,
+            verification_token: receipt.verification_id,
+            receipt_date: receipt.receipt_date,
+            receipt_status: "issued",
+            amount: Number(receipt.amount)
+          };
+          const serial = Number(receipt.serial_number);
+          const physicalBook = village.slug === "bodabanda" && receipt.receipt_number.startsWith("SRMDC-OR-2026-27-")
+            && Number.isInteger(serial) && serial >= 1 && serial <= 1000 ? Math.ceil(serial / 100) : null;
+          window.SRMDC_RECEIPTS.openExisting(
+            result,
+            new URL(receiptVerificationUrl(result), location.origin).href,
+            {
+              donor_name: [receipt.honorific, receipt.donor_name].filter(Boolean).join(" "),
+              fund_name: receipt.fund_type,
+              donation_purpose: receipt.purpose,
+              payment_mode: receipt.payment_mode,
+              declared_amount: receipt.amount,
+              amount_in_words: receipt.amount_in_words,
+              reference_number: receipt.reference_number,
+              remarks: receipt.remarks,
+              received_by_name: receipt.received_by_name,
+              authorized_signatory_name: receipt.authorized_signatory_name,
+              offline_receipt: true,
+              offline_physical_book_number: physicalBook,
+              offline_serial_number: receipt.serial_number
+            }
+          );
+        };
+      });
+      body.querySelectorAll("[data-issue-village-receipt]").forEach(form => {
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const button = form.querySelector("button");
+          const status = form.querySelector("[role=status]");
+          if (button.disabled) return;
+          button.disabled = true;
+          status.textContent = "Issuing receipt…";
+          try {
+            const fields = new FormData(form);
+            const { error } = await client.rpc("issue_verified_village_receipt", {
+              p_payment: form.dataset.issueVillageReceipt,
+              p_fund: fields.get("fund"),
+              p_reference: fields.get("reference"),
+              p_amount: Number(form.dataset.amount),
+              p_date: form.dataset.date
+            });
+            if (error) throw error;
+            status.textContent = "Receipt issued.";
+            if (form.isConnected) await openDonorHistory(commitmentId);
+          } catch (error) {
+            status.textContent = error.message || "Unable to issue receipt.";
+          } finally {
+            button.disabled = false;
+          }
+        };
+      });
     }
 
     panel?.scrollIntoView({
