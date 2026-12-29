@@ -3379,10 +3379,11 @@
         `Official Receipt No.: ${receiptNumber}`
       );
 
-      const greeting =
-        donorName
-          ? `Dear ${donorName} Garu,`
-          : "Dear Devotee,";
+      const honorific = /[\u0C00-\u0C7F]/.test(donorName) ? "గారు" : "Garu";
+      const recipient = /(?:^|\s)(?:Garu|గారు)$/i.test(donorName)
+        ? donorName
+        : `${donorName} ${honorific}`;
+      const greeting = donorName ? `Dear ${recipient},` : "Dear Devotee,";
 
       const shareText =
         "*Sri Rama Mandira Devasthana Charitable Trust, Bodabanda*\n\n" +
@@ -12502,7 +12503,8 @@ prepareDetails.addEventListener(
 
               await window.SRMDC_RECEIPTS.shareExisting(
                 donation.receipt_number,
-                donation.verification_token
+                donation.verification_token,
+                { donor_name: currentDonor?.donor_name }
               );
             }
           );
