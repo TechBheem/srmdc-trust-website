@@ -1495,7 +1495,18 @@
         <button type="button" class="secondary-button"
           data-view-official-receipt="${escapeVillageHtml(receipt.receipt_number)}">
           View Receipt · ${escapeVillageHtml(receipt.receipt_number)}
-        </button>`),
+        </button>
+        ${receipt.can_edit_purpose ? `
+          <details>
+            <summary>Edit Receipt Purpose</summary>
+            <form data-edit-receipt-purpose="${escapeVillageHtml(receipt.receipt_number)}">
+              <label>Purpose
+                <input name="purpose" maxlength="250" value="${escapeVillageHtml(receipt.donation_purpose || "")}">
+              </label>
+              <button type="submit" class="secondary-button">Save Purpose</button>
+              <p role="status"></p>
+            </form>
+          </details>` : ""}`),
       ...entry.paper.map(receipt => `
         <button type="button" class="secondary-button"
           data-view-paper-receipt="${escapeVillageHtml(receipt.receipt_number)}">
@@ -1525,6 +1536,9 @@
           <label>${cashReference ? "Village cash payment reference" : "Verified payment reference"}
             <input name="reference" required autocomplete="off"${cashReference
               ? ` value="${escapeVillageHtml(cashReference)}" readonly` : ""}>
+          </label>
+          <label>Purpose
+            <input name="purpose" maxlength="250">
           </label>
           <label><input type="checkbox" required> I verified the amount, date and reference against the Trust's payment record.</label>
           <button type="submit" class="secondary-button">Issue Official Receipt</button>
@@ -1772,6 +1786,31 @@
           );
         };
       });
+      body.querySelectorAll("[data-edit-receipt-purpose]").forEach(form => {
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const receipt = officialReceipts.get(form.dataset.editReceiptPurpose);
+          const button = form.querySelector("button");
+          const status = form.querySelector("[role=status]");
+          if (!receipt || button.disabled) return;
+          button.disabled = true;
+          status.textContent = "Saving purpose…";
+          try {
+            const { error } = await client.rpc("update_village_receipt_purpose", {
+              p_receipt_number: receipt.receipt_number,
+              p_expected_purpose: receipt.donation_purpose,
+              p_purpose: new FormData(form).get("purpose")
+            });
+            if (error) throw error;
+            status.textContent = "Purpose saved.";
+            if (form.isConnected) await openDonorHistory(commitmentId);
+          } catch (error) {
+            status.textContent = error.message || "Unable to save purpose.";
+          } finally {
+            button.disabled = false;
+          }
+        };
+      });
       body.querySelectorAll("[data-issue-village-receipt]").forEach(form => {
         form.onsubmit = async event => {
           event.preventDefault();
@@ -1782,12 +1821,13 @@
           status.textContent = "Issuing receipt…";
           try {
             const fields = new FormData(form);
-            const { error } = await client.rpc("issue_verified_village_receipt", {
+            const { error } = await client.rpc("issue_village_receipt_with_purpose", {
               p_payment: form.dataset.issueVillageReceipt,
               p_fund: fields.get("fund"),
               p_reference: fields.get("reference"),
               p_amount: Number(form.dataset.amount),
-              p_date: form.dataset.date
+              p_date: form.dataset.date,
+              p_purpose: fields.get("purpose")
             });
             if (error) throw error;
             status.textContent = "Receipt issued.";
